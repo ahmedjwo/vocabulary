@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "vocabulary-v7-step2-20261220_165537";
+const CACHE_NAME = "vocabulary-v8-polish-20261220_174115";
 const CORE_ASSETS = [
   "ui-polish.css",
   "ui-polish.js",

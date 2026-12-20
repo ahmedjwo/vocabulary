@@ -22,7 +22,7 @@
     }
   }
 
-  /* 2) تنظيف الواجهة الرئيسية من الأقسام المكررة */
+  /* 2) تنظيف الرئيسية + إخفاء شريط الاختبارات السريعة القديم بالكامل */
   function cleanHome() {
     var home = document.getElementById("homeView") || document.querySelector("main");
     if (!home) return;
@@ -32,10 +32,12 @@
       "اختبار سريع", "تحدي السرعة (5ث)"
     ];
     Array.prototype.slice.call(home.querySelectorAll("section, .card, .panel, .quick-quiz-bar")).forEach(function (el) {
-      if (el.id === "levelsGrid" || el.querySelector("#levelsGrid")) return;
+      if (el.id === "levelsGrid" || el.querySelector("#levelsGrid") || el.querySelector("#lessonsGrid")) return;
       var txt = (el.textContent || "").trim();
+      if (!txt || txt.length >= 420) return;
+      if (txt.indexOf("كلمة اليوم") !== -1 || txt.indexOf("مهمة اليوم") !== -1) return;
       for (var i = 0; i < targets.length; i++) {
-        if (txt.indexOf(targets[i]) !== -1 && txt.length < 420) {
+        if (txt.indexOf(targets[i]) !== -1) {
           el.classList.add("p-clean-hidden");
           break;
         }
@@ -43,7 +45,23 @@
     });
   }
 
-  /* 3) تحويل القوائم المنسدلة (<select>) إلى قوائم مخصّصة بثيم الموقع */
+  function hideLegacyQuizBar() {
+    var keys = ["اختبار سريع", "عربي - إنجليزي", "استماع فقط", "إكمال الفراغ", "المطابقة (30ث)", "إملاء صوتي", "تحدي السرعة (5ث)"];
+    Array.prototype.slice.call(document.querySelectorAll("div, section, nav, .quick-quiz-bar, .filter-bar")).forEach(function (el) {
+      if (el.id === "levelsGrid" || el.id === "homeView" || el.id === "levelView" || el.id === "lessonView") return;
+      if (el.tagName === "MAIN" || el.tagName === "BODY") return;
+      if (el.querySelector("#levelsGrid") || el.querySelector("#lessonsGrid")) return;
+      var txt = (el.textContent || "").trim();
+      if (!txt || txt.length > 380) return;
+      var hits = 0;
+      for (var i = 0; i < keys.length; i++) {
+        if (txt.indexOf(keys[i]) !== -1) hits++;
+      }
+      if (hits >= 3) el.classList.add("p-clean-hidden");
+    });
+  }
+
+  /* 3) تحويل القوائم المنسدلة (<select>) إلى قوائم بثيم الموقع */
   function upgradeSelect(sel) {
     if (!sel || sel.dataset.pUpgraded === "1") return;
     if (sel.multiple || sel.size > 1) return;
@@ -137,7 +155,7 @@
     }, { passive: true });
   }
 
-  /* 5) شريط تذكير لطيف عند فتح التطبيق */
+  /* 5) شريط تذكير لطيف */
   function mountWelcomeBanner() {
     if (document.getElementById("pWelcomeBanner")) return;
     if (sessionStorage.getItem("p_banner_closed") === "1") return;
@@ -158,7 +176,7 @@
     main.insertBefore(bar, main.firstChild);
   }
 
-  /* 6) خيار اتجاه السحب + زر تصفير العداد التجريبي داخل الإعدادات */
+  /* 6) خيار اتجاه السحب + تصفير العداد التجريبي */
   function mountSettingsExtras() {
     if (document.getElementById("pSettingsBox")) return;
     var anchor = document.getElementById("b2SettingsMethodsBtn") || document.getElementById("dailyGoalSelect");
@@ -211,20 +229,154 @@
     anchor.parentElement.insertBefore(box, anchor.nextSibling);
   }
 
+  /* 7) دعم زر وسحب الرجوع (Android Back / Swipe-Back) عبر history حتى لا يخرج من الموقع */
+  var toastTimer = null;
+  function showBackToast(msg) {
+    var el = document.getElementById("pBackToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "pBackToast";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add("is-show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("is-show"); }, 1800);
+  }
+
+  function isVisible(el) {
+    return Boolean(el && !el.hidden && el.offsetParent !== null);
+  }
+
+  function getActiveView() {
+    if (isVisible(document.getElementById("lessonView"))) return "lesson";
+    if (isVisible(document.getElementById("levelView"))) return "level";
+    if (isVisible(document.getElementById("homeView")) || isVisible(document.getElementById("levelsGrid"))) return "home";
+    return "other";
+  }
+
+  function findVisibleAppModal() {
+    var b2 = document.querySelectorAll(".b2-overlay");
+    if (b2.length) return { kind: "b2", el: b2[b2.length - 1] };
+    var candidates = document.querySelectorAll('.modal:not([hidden]), [role="dialog"]:not([hidden]), #settingsModal:not([hidden]), #statsModal:not([hidden])');
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      if (isVisible(candidates[i])) return { kind: "app", el: candidates[i] };
+    }
+    return null;
+  }
+
+  function clickBackIn(container) {
+    if (!container) return false;
+    var selectors = [
+      "#backToLevelBtn", "#backToHomeBtn", "#lessonBackBtn", "#levelBackBtn",
+      "[data-back]", ".back-btn", "button.back"
+    ];
+    for (var i = 0; i < selectors.length; i++) {
+      var b = container.querySelector(selectors[i]);
+      if (b && isVisible(b)) { b.click(); return true; }
+    }
+    var btns = Array.prototype.slice.call(container.querySelectorAll("button"));
+    for (var j = 0; j < btns.length; j++) {
+      var txt = (btns[j].textContent || "").trim();
+      var aria = (btns[j].getAttribute("aria-label") || "").trim();
+      if (/^(رجوع|عودة|back|←|→)$/i.test(txt) || /رجوع|عودة|back/i.test(aria)) {
+        if (isVisible(btns[j])) { btns[j].click(); return true; }
+      }
+    }
+    return false;
+  }
+
+  function closeModalNode(m) {
+    if (!m || !m.el) return false;
+    if (m.kind === "b2") {
+      var cb = m.el.querySelector(".b2-head button");
+      if (cb) { cb.click(); return true; }
+      m.el.remove();
+      return true;
+    }
+    var appClose = m.el.querySelector('[data-close], .modal-close, .close-btn, button[aria-label*="إغلاق"], button[aria-label*="Close"], button[aria-label*="close"]');
+    if (appClose) { appClose.click(); return true; }
+    return false;
+  }
+
+  var lastNavSig = "";
+  function pushGuard(stateObj) {
+    try { history.pushState(stateObj, "", location.href); } catch (e) {}
+  }
+
+  function syncHistoryState() {
+    var modal = findVisibleAppModal();
+    var view = getActiveView();
+    var sig = modal ? ("modal:" + (modal.el.id || "dlg")) : ("view:" + view);
+    if (sig === lastNavSig) return;
+    lastNavSig = sig;
+    if (sig !== "view:home" && sig !== "view:other") {
+      pushGuard({ vnav: sig, t: Date.now() });
+    }
+  }
+
+  function initBackNavigation() {
+    try {
+      if (!history.state || !history.state.vnav) {
+        history.replaceState({ vnav: "home-base" }, "", location.href);
+        pushGuard({ vnav: "home-guard" });
+      }
+    } catch (e) {}
+
+    lastNavSig = "view:" + getActiveView();
+
+    window.addEventListener("popstate", function () {
+      var openMenus = document.querySelectorAll(".p-dd-menu:not([hidden])");
+      if (openMenus.length) {
+        openMenus.forEach(function (m) { m.hidden = true; });
+        pushGuard({ vnav: "menu-closed" });
+        return;
+      }
+
+      var modal = findVisibleAppModal();
+      if (modal && closeModalNode(modal)) {
+        lastNavSig = "view:" + getActiveView();
+        return;
+      }
+
+      var view = getActiveView();
+      if (view === "lesson" && clickBackIn(document.getElementById("lessonView"))) {
+        lastNavSig = "view:level";
+        return;
+      }
+      if (view === "level" && clickBackIn(document.getElementById("levelView"))) {
+        lastNavSig = "view:home";
+        return;
+      }
+
+      pushGuard({ vnav: "home-guard" });
+      showBackToast(t("أنت في الصفحة الرئيسية", "You are on the home screen"));
+    });
+  }
+
   function boot() {
     syncThemeIcons();
     cleanHome();
+    hideLegacyQuizBar();
     upgradeAllSelects();
     attachSwipe();
     mountWelcomeBanner();
     mountSettingsExtras();
+    initBackNavigation();
 
+    var obsTimer = null;
     var mo = new MutationObserver(function () {
-      syncThemeIcons();
-      upgradeAllSelects();
-      mountSettingsExtras();
+      if (obsTimer) clearTimeout(obsTimer);
+      obsTimer = setTimeout(function () {
+        syncThemeIcons();
+        cleanHome();
+        hideLegacyQuizBar();
+        upgradeAllSelects();
+        mountSettingsExtras();
+        syncHistoryState();
+      }, 90);
     });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"], childList: true, subtree: true });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "hidden", "style"], childList: true, subtree: true });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
