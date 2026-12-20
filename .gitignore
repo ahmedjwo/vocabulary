@@ -1,5 +1,9 @@
-backup_before_update/
 .env
 .env.*
-vocabulary-backup*.json
 *.log
+*.bak
+backup_*/
+backup_before_update/
+.DS_Store
+Thumbs.db
+node_modules/

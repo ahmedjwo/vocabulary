@@ -1,250 +1,956 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark" data-perf="balanced">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>vocabulary</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body>
-  <header>
-    <div>
-      <h1>vocabulary</h1>
-      <p class="muted" id="headerStats">جارٍ تحميل خريطة المنهج...</p>
-    </div>
-    <button class="secondary icon-btn" id="openSyncBtn" type="button" aria-expanded="false" aria-controls="syncPanel">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-      <span>الحساب والمزامنة</span>
-    </button>
-  </header>
+<body class="font-md auth-active">
+  <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+  <div id="confettiLayer" aria-hidden="true"></div>
 
-  <main>
-    <section class="card audio-card">
-      <div class="section-head">
-        <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-        </svg>
-        <h3>إعدادات الصوت (أوفلاين)</h3>
+  <!-- STANDALONE AUTH VIEW (COMPLETELY SEPARATE PAGE) -->
+  <section id="authView" class="auth-page">
+    <div class="auth-topbar">
+      <div class="auth-brand">
+        <img src="favicon.svg" alt="" class="brand-mark" />
+        <h1>vocabulary</h1>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="secondary icon-only" id="authThemeBtn" aria-label="Toggle theme">
+          <svg id="authThemeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="authThemeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" class="secondary small-btn" id="authLangBtn">EN</button>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <h2 style="margin:0 0 4px;" data-i18n="authWelcome">تسجيل الدخول</h2>
+      <p class="muted small" style="margin:0 0 14px;" data-i18n="gateSub">سجّل دخولك لمزامنة تقدمك، أو تابع كضيف أوفلاين. تنتهي الجلسة تلقائياً بعد ساعة.</p>
+
+      <div class="tabs-bar" style="margin:0 0 12px;">
+        <button type="button" class="lesson-tab is-active" id="authTabLogin" data-i18n="signIn">تسجيل الدخول</button>
+        <button type="button" class="lesson-tab" id="authTabSignup" data-i18n="signUp">إنشاء حساب</button>
       </div>
 
-      <label class="field-label" id="voiceDropdownLabel">الصوت المعتمد</label>
-      <div class="custom-select" id="voiceDropdown">
-        <button
-          type="button"
-          class="custom-select-trigger"
-          id="voiceTrigger"
-          aria-haspopup="listbox"
-          aria-expanded="false"
-          aria-labelledby="voiceDropdownLabel voiceTriggerLabel"
-          aria-controls="voiceMenu"
-        >
-          <span id="voiceTriggerLabel">جارٍ قراءة أصوات الجهاز...</span>
-          <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
+      <label class="field-label" for="authIdentityInput" data-i18n="userOrEmail">اسم المستخدم أو البريد الإلكتروني</label>
+      <input id="authIdentityInput" type="text" autocomplete="username" placeholder="ahmed / example@gmail.com" />
+
+      <label class="field-label" for="authPasswordInput" data-i18n="password">كلمة المرور</label>
+      <input id="authPasswordInput" type="password" autocomplete="current-password" placeholder="••••••" />
+
+      <button type="button" id="authSubmitBtn" class="full-width" style="margin-top:14px;" data-i18n="signIn">تسجيل الدخول</button>
+      <div id="authMsg" class="status-msg" role="status" aria-live="polite"></div>
+
+      <div class="divider"><span data-i18n="or">أو</span></div>
+
+      <button type="button" class="secondary full-width" id="authGuestBtn" data-i18n="continueGuest">متابعة كضيف (أوفلاين)</button>
+      <button type="button" class="ghost full-width" id="authToggleOtherBtn" style="margin-top:8px;" data-i18n="otherAuth">خيارات تسجيل الدخول الأخرى</button>
+
+      <div id="authOtherOptions" hidden style="margin-top:10px;">
+        <button type="button" class="secondary full-width" id="authGoogleBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          <span data-i18n="googleBtn">المتابعة عبر Google</span>
         </button>
-        <ul class="custom-select-menu" id="voiceMenu" role="listbox" aria-labelledby="voiceDropdownLabel" hidden></ul>
+        <label class="field-label" for="authMagicEmail" data-i18n="magicLabel">الرابط السحري (Magic Link)</label>
+        <div class="btn-row">
+          <input id="authMagicEmail" type="email" style="flex:1;" placeholder="example@gmail.com" />
+          <button type="button" class="secondary" id="authMagicBtn" data-i18n="sendLink">إرسال</button>
+        </div>
+        <div id="authMagicMsg" class="status-msg" role="status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL (HIDDEN UNTIL SIGNED IN OR GUEST) -->
+  <div id="appShell" hidden>
+    <div id="sessionWarningBanner" class="session-banner" hidden>
+      <span id="sessionWarnText" data-i18n="sessionWarn">ستنتهي جلستك خلال 5 دقائق.</span>
+      <button type="button" class="warning small-btn" id="extendSessionBtn" data-i18n="extendSession">تمديد الجلسة ساعة إضافية</button>
+    </div>
+
+    <button type="button" id="exitFocusBtn" class="exit-focus-fab secondary small-btn" hidden>
+      <span data-i18n="exitFocus">إنهاء التركيز</span>
+    </button>
+
+    <header class="app-header">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <img src="favicon.svg" alt="" class="brand-mark" />
+        <h1>vocabulary</h1>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="secondary small-btn" id="openCmdBtn" title="Ctrl+K" aria-label="Command Palette">Ctrl+K</button>
+        <button type="button" class="secondary icon-only" id="openAudioBtn" title="الصوت" aria-label="Audio Hub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        </button>
+        <button type="button" class="secondary icon-only" id="openSettingsBtn" title="الإعدادات" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="secondary icon-only" id="themeToggleBtn" title="تغيير الثيم" aria-label="Toggle theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" class="secondary small-btn" id="langToggleBtn">EN</button>
+        <button type="button" class="secondary small-btn" id="openSyncBtn">
+          <span class="avatar-dot" id="headerAvatarText">U</span>
+          <span data-i18n="account">الحساب</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- HOME VIEW -->
+      <section id="homeView" class="reveal">
+        <div class="hero-grid">
+          <div class="card stat-card">
+            <div class="goal-ring-wrap">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="goal-ring-bg" cx="32" cy="32" r="26"></circle>
+                <circle class="goal-ring-fg" id="goalRingFg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+              </svg>
+              <div class="goal-ring-text" id="goalRingText">0%</div>
+            </div>
+            <div>
+              <div class="muted small" data-i18n="dailyGoalTitle">الهدف اليومي</div>
+              <div class="stat-val" id="goalSubText">0 / 20</div>
+              <div class="muted small" id="etaText"></div>
+            </div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-badge sec">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c.5 4.5-2.5 6.5-2.5 10a4.5 4.5 0 0 0 9 0c0-3-2-5-2-8 2.5 2 5 5.2 5 9a9 9 0 0 1-18 0c0-4.2 3-7.5 6-10l2.5-1z"/></svg>
+            </div>
+            <div>
+              <div class="muted small" data-i18n="streakTitle">السلسلة اليومية</div>
+              <div class="stat-val"><span id="dailyStreakCount">0</span> <span class="small muted" data-i18n="daysUnit">يوم</span></div>
+              <div class="muted small" id="weekCompareText"></div>
+            </div>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </div>
+            <div>
+              <div class="muted small" data-i18n="xpTitle">نقاط الخبرة (XP)</div>
+              <div class="stat-val" id="xpCount">0</div>
+              <div class="badges-row" id="badgesRow"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- Word of the Day -->
+          <div class="card">
+            <div class="section-head">
+              <span class="level-pill" data-i18n="wotdTitle">كلمة اليوم</span>
+              <div class="btn-row">
+                <button type="button" class="secondary icon-only" id="wotdSpeakBtn" title="نطق" aria-label="Speak">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                </button>
+                <button type="button" class="secondary small-btn" id="wotdTurtleBtn" title="نطق بطيء 0.6x" aria-label="Slow 0.6x">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l-3.5-3.5"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+                  <span>0.6x</span>
+                </button>
+                <button type="button" class="secondary small-btn" id="wotdSpeakExBtn" title="نطق المثال" data-i18n="speakExShort">مثال</button>
+                <button type="button" class="secondary icon-only" id="wotdBookmarkBtn" title="حفظ" aria-label="Bookmark">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+                <button type="button" class="secondary icon-only" id="wotdRefreshBtn" title="تغيير" aria-label="Refresh">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="wotd-word" id="wotdWord">—</div>
+            <div class="muted small" id="wotdPhonetic"></div>
+            <div id="wotdMeaning" style="font-weight:700; margin:5px 0; color:var(--secondary);"></div>
+            <div class="muted small" id="wotdExample"></div>
+          </div>
+
+          <!-- Continue & Collections -->
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+            <div>
+              <span class="level-pill sec" data-i18n="continueTitle">إكمال التعلّم</span>
+              <h3 id="continueText" style="margin:10px 0 4px;" data-i18n="continueEmpty">ابدأ رحلتك باختيار مستوى من الأسفل.</h3>
+              <p class="muted small" style="margin:0;" id="continueSub"></p>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="continueBtn" class="accent" hidden data-i18n="continueAction">كمّل من آخر درس</button>
+              <button type="button" id="reviewQueueBtn" class="secondary small-btn" data-i18n="srsQueue">مراجعة (SRS)</button>
+              <button type="button" id="quickMinuteBtn" class="secondary small-btn" data-i18n="quickMinute">دقيقة واحدة (3)</button>
+              <button type="button" id="bookmarksHomeBtn" class="secondary small-btn" data-i18n="bookmarksBtn">المحفوظات</button>
+              <button type="button" id="mistakesHomeBtn" class="secondary small-btn" data-i18n="mistakesBtn">سجل الأخطاء</button>
+              <button type="button" id="confusingHomeBtn" class="secondary small-btn" data-i18n="confusingBtn">المتشابهات</button>
+              <button type="button" id="customWordsHomeBtn" class="secondary small-btn" data-i18n="customWordsBtn">كلماتي</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily 5 Words Mini-Mission -->
+        <div class="card" style="margin-bottom:14px;">
+          <div class="section-head" style="margin-bottom:4px;">
+            <h3 class="section-title" data-i18n="dailyFiveTitle">مهمة اليوم السريعة (5 كلمات)</h3>
+            <button type="button" class="secondary small-btn" id="dailyFivePracticeBtn" data-i18n="practiceNow">درّبني عليها</button>
+          </div>
+          <div id="dailyFiveList" class="daily-five-list"></div>
+        </div>
+
+        <!-- Instant Global Search -->
+        <div class="card search-wrap">
+          <div class="section-head" style="margin-bottom:8px;">
+            <h3 class="section-title" data-i18n="searchTitle">بحث فوري شامل</h3>
+            <button type="button" class="secondary small-btn" id="clearSearchBtn" hidden data-i18n="clear">مسح</button>
+          </div>
+          <input id="globalSearchInput" type="search" data-i18n-ph="searchPlaceholder" placeholder="ابحث عن أي كلمة بالإنجليزية أو العربية أو وسم #..." />
+          <div id="globalSearchResults" class="search-results"></div>
+        </div>
+
+        <!-- Quick Games Bar -->
+        <div class="quick-actions">
+          <select id="homeGameFilter" style="width:auto; min-width:155px;" aria-label="Filter">
+            <option value="all" data-i18n="quizFilterAll">كل الكلمات</option>
+            <option value="hard" data-i18n="quizFilterHard">الصعبة / غير المدروسة</option>
+          </select>
+          <button type="button" class="small-btn" id="quickQuizHomeBtn" data-i18n="dailyQuizBtn">اختبار سريع</button>
+          <button type="button" class="secondary small-btn" id="quickReverseHomeBtn" data-i18n="reverseQuizBtn">عربي ← إنجليزي</button>
+          <button type="button" class="secondary small-btn" id="quickAudioQuizHomeBtn" data-i18n="audioQuizBtn">استماع فقط</button>
+          <button type="button" class="secondary small-btn" id="quickFillHomeBtn" data-i18n="fillQuizBtn">إكمال الفراغ</button>
+          <button type="button" class="secondary small-btn" id="quickMatchHomeBtn" data-i18n="matchGameBtn">المطابقة (30ث)</button>
+          <button type="button" class="secondary small-btn" id="quickSpellHomeBtn" data-i18n="spellGameBtn">إملاء صوتي</button>
+          <button type="button" class="secondary small-btn" id="quickSpeedHomeBtn" data-i18n="speedRoundBtn">تحدي السرعة (5ث)</button>
+        </div>
+        <div id="homeGameArena" class="game-arena"></div>
+
+        <!-- Levels Grid -->
+        <section style="margin-bottom:16px;" id="levelsSection">
+          <div class="section-head">
+            <h2 class="section-title" data-i18n="levelsTitle">المستويات (A1 → C2)</h2>
+          </div>
+          <div class="grid" id="levelsGrid"></div>
+        </section>
+
+        <!-- Analytics Row -->
+        <div class="two-col">
+          <div class="card">
+            <h3 class="section-title" style="margin-bottom:4px;" data-i18n="weeklyTitle">ملخص آخر 7 أيام</h3>
+            <div id="weeklyChart" class="weekly-bars"></div>
+          </div>
+          <div class="card">
+            <h3 class="section-title" style="margin-bottom:4px;" data-i18n="heatmapTitle">خريطة النشاط (30 يوم)</h3>
+            <div id="activityHeatmap" class="heatmap-grid"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px;">
+          <div class="section-head" style="margin-bottom:6px;">
+            <h3 class="section-title" data-i18n="accuracyTitle">دقة الاختبارات وأكثر الكلمات خطأ</h3>
+            <span class="level-pill sec" id="quizAccuracySummary">—</span>
+          </div>
+          <div id="topMistakesList" class="badges-row"></div>
+        </div>
+      </section>
+
+      <!-- LEVEL LESSONS VIEW -->
+      <section id="levelView" class="reveal" hidden>
+        <div class="section-head">
+          <button type="button" class="secondary" id="backToHomeBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span data-i18n="backHome">الرئيسية</span>
+          </button>
+          <h2 id="levelViewTitle" style="margin:0;"></h2>
+        </div>
+        <div class="card" style="margin-bottom:12px;">
+          <div class="progress-track"><div class="progress-fill" id="levelViewProgressFill" style="width:0%;"></div></div>
+          <div class="section-head" style="margin:8px 0 0;">
+            <span class="muted small" id="levelViewMeta"></span>
+            <span class="muted small" id="levelEtaMeta"></span>
+          </div>
+        </div>
+        <div class="grid" id="lessonsGrid"></div>
+      </section>
+
+      <!-- COLLECTION VIEW (Bookmarks / SRS / Mistakes) -->
+      <section id="collectionView" class="reveal" hidden>
+        <div class="section-head">
+          <button type="button" class="secondary" id="backFromCollectionBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span data-i18n="backHome">الرئيسية</span>
+          </button>
+          <div class="btn-row">
+            <button type="button" class="secondary small-btn" id="collectionCompactBtn" data-i18n="compactView">عرض مضغوط</button>
+            <button type="button" class="secondary small-btn" id="collectionShuffleBtn" data-i18n="shuffle">خلط</button>
+            <button type="button" class="accent small-btn" id="collectionListenBtn" data-i18n="autoListen">استماع تلقائي</button>
+            <button type="button" class="secondary small-btn" id="collectionCardsBtn" data-i18n="flashcardsTab">بطاقات</button>
+            <button type="button" class="secondary small-btn" id="collectionAnkiBtn">Anki CSV</button>
+            <button type="button" class="secondary small-btn" id="collectionPrintBtn" data-i18n="printPdf">طباعة / PDF</button>
+            <button type="button" class="danger small-btn" id="collectionClearMistakesBtn" hidden data-i18n="clearMistakes">مسح السجل</button>
+          </div>
+        </div>
+        <h2 id="collectionTitle" style="margin:4px 0 2px;"></h2>
+        <p class="muted small" id="collectionSub" style="margin-top:0;"></p>
+        <div id="collectionTagsRow" class="filter-pills"></div>
+        <div id="collectionWordsList" class="words-list"></div>
+      </section>
+
+      <!-- CUSTOM WORDS VIEW -->
+      <section id="customWordsView" class="reveal" hidden>
+        <div class="section-head">
+          <button type="button" class="secondary" id="backFromCustomBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span data-i18n="backHome">الرئيسية</span>
+          </button>
+          <h2 style="margin:0;" data-i18n="customWordsTitle">كلماتي المخصصة</h2>
+        </div>
+        <div class="card" style="margin-bottom:14px;">
+          <div class="two-col" style="margin-bottom:0;">
+            <div>
+              <label class="field-label" for="cwEnInput" data-i18n="cwEn">الكلمة بالإنجليزية *</label>
+              <input id="cwEnInput" type="text" placeholder="resilient" />
+            </div>
+            <div>
+              <label class="field-label" for="cwArInput" data-i18n="cwAr">المعنى بالعربية *</label>
+              <input id="cwArInput" type="text" placeholder="مرن / قوي أمام الصعاب" />
+            </div>
+            <div>
+              <label class="field-label" for="cwPosInput" data-i18n="cwPos">نوع الكلمة</label>
+              <select id="cwPosInput">
+                <option value="">—</option>
+                <option value="noun">اسم (noun)</option>
+                <option value="verb">فعل (verb)</option>
+                <option value="adj">صفة (adj)</option>
+                <option value="adv">ظرف (adv)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="cwTagInput" data-i18n="cwTag">وسم اختياري</label>
+              <input id="cwTagInput" type="text" placeholder="#سفر #عمل" />
+            </div>
+            <div>
+              <label class="field-label" for="cwPhoneticInput" data-i18n="cwPhonetic">النطق الصوتي</label>
+              <input id="cwPhoneticInput" type="text" placeholder="/rɪˈzɪliənt/" />
+            </div>
+            <div>
+              <label class="field-label" for="cwExampleInput" data-i18n="cwExample">جملة مثال (EN)</label>
+              <input id="cwExampleInput" type="text" placeholder="She is resilient under pressure." />
+            </div>
+          </div>
+          <label class="field-label" for="cwExampleArInput" data-i18n="cwExampleAr">ترجمة المثال (AR)</label>
+          <input id="cwExampleArInput" type="text" placeholder="هي مرنة تحت الضغط." />
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="accent" id="cwAddBtn" data-i18n="cwAdd">إضافة الكلمة</button>
+          </div>
+          <div id="cwMsg" class="status-msg" role="status"></div>
+        </div>
+        <div id="cwList" class="words-list"></div>
+      </section>
+
+      <!-- CONFUSING WORDS VIEW -->
+      <section id="confusingView" class="reveal" hidden>
+        <div class="section-head">
+          <button type="button" class="secondary" id="backFromConfusingBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span data-i18n="backHome">الرئيسية</span>
+          </button>
+          <h2 style="margin:0;" data-i18n="confusingTitle">الكلمات المتشابهة (Confusing Words)</h2>
+        </div>
+        <div id="confusingList" class="grid"></div>
+      </section>
+
+      <!-- LESSON STUDY VIEW -->
+      <section id="lessonView" class="reveal" hidden>
+        <div class="section-head">
+          <button type="button" class="secondary" id="backToLevelBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span data-i18n="backLessons">الدروس</span>
+          </button>
+          <div class="btn-row">
+            <span class="level-pill" id="studyTimerDisplay">00:00</span>
+            <button type="button" class="secondary icon-only" id="timerToggleBtn" title="تشغيل/إيقاف المؤقت" aria-label="Toggle timer">
+              <svg id="timerPlayIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <svg id="timerPauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </button>
+            <button type="button" class="secondary small-btn" id="timerPomodoroBtn" title="بومودورو 25 دقيقة">25m</button>
+            <button type="button" class="secondary small-btn" id="focusModeBtn" data-i18n="focusMode">وضع التركيز</button>
+            <button type="button" class="danger small-btn" id="resetLessonBtn" data-i18n="resetLesson">تصفير الدرس</button>
+            <button type="button" class="accent small-btn" id="completeLessonBtn" data-i18n="markLessonDone">إتمام الدرس</button>
+          </div>
+        </div>
+        <div class="section-head" style="margin-bottom:6px;">
+          <div>
+            <h2 id="lessonViewTitle" style="margin:2px 0;"></h2>
+            <p class="muted small" id="lessonViewSubtitle" style="margin:0;"></p>
+          </div>
+          <span class="level-pill sec" id="lessonMemoryStrength"></span>
+        </div>
+
+        <div class="tabs-bar" role="tablist">
+          <button type="button" class="lesson-tab is-active" data-tab="words" data-i18n="wordsTab">الكلمات</button>
+          <button type="button" class="lesson-tab" data-tab="flashcards" data-i18n="flashcardsTab">بطاقات سريعة</button>
+          <button type="button" class="lesson-tab" data-tab="listen" data-i18n="listenTab">الاستماع التلقائي</button>
+          <button type="button" class="lesson-tab" data-tab="practice" data-i18n="practiceTab">اختبار وألعاب</button>
+        </div>
+
+        <!-- TAB: WORDS -->
+        <div id="tabWords">
+          <div class="filter-pills" id="wordFilterPills">
+            <button type="button" class="filter-pill is-active" data-filter="all" data-i18n="filterAll">الكل</button>
+            <button type="button" class="filter-pill" data-filter="unlearned" data-i18n="filterUnlearned">لم أدرسها</button>
+            <button type="button" class="filter-pill" data-filter="bookmarked" data-i18n="filterBookmarked">محفوظة</button>
+            <button type="button" class="filter-pill" data-filter="review" data-i18n="filterReview">للمراجعة</button>
+            <button type="button" class="filter-pill" data-filter="red" aria-label="صعبة">
+              <svg viewBox="0 0 12 12" style="width:10px;height:10px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#ef4444"/></svg>
+            </button>
+            <button type="button" class="filter-pill" data-filter="yellow" aria-label="متوسطة">
+              <svg viewBox="0 0 12 12" style="width:10px;height:10px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#f59e0b"/></svg>
+            </button>
+            <button type="button" class="filter-pill" data-filter="green" aria-label="متقنة">
+              <svg viewBox="0 0 12 12" style="width:10px;height:10px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="#10b981"/></svg>
+            </button>
+          </div>
+          <div class="btn-row" style="margin-bottom:10px;">
+            <input id="lessonWordsSearch" type="search" style="flex:1; min-width:170px;" data-i18n-ph="filterWordsPh" placeholder="تصفية كلمات الدرس..." />
+            <select id="lessonTagFilter" style="width:auto; min-width:120px;"><option value="">كل الوسوم</option></select>
+            <button type="button" class="secondary small-btn" id="peekToggleBtn" data-i18n="peekMode">إخفاء المعاني</button>
+            <button type="button" class="secondary small-btn" id="compactToggleBtn" data-i18n="compactView">عرض مضغوط</button>
+            <button type="button" class="secondary small-btn" id="exportLessonAnkiBtn">Anki CSV</button>
+            <button type="button" class="secondary small-btn" id="printLessonBtn" data-i18n="printPdf">طباعة</button>
+            <button type="button" class="accent small-btn" id="startListenBtn" data-i18n="startListen">استماع الكل</button>
+          </div>
+          <div id="wordsList" class="words-list"></div>
+        </div>
+
+        <!-- TAB: FLASHCARDS -->
+        <div id="tabFlashcards" hidden>
+          <div class="section-head">
+            <span class="level-pill" id="fcCounter">0 / 0</span>
+            <div class="btn-row">
+              <button type="button" class="secondary small-btn" id="fcShuffleBtn" data-i18n="shuffle">خلط عشوائي</button>
+              <label class="switch-row" style="margin:0; padding:5px 10px;">
+                <span class="small" data-i18n="autoSpeakCard">نطق تلقائي</span>
+                <input type="checkbox" id="fcAutoSpeakCheck" checked />
+              </label>
+            </div>
+          </div>
+          <div class="fc-wrap">
+            <div class="flashcard" id="flashcardEl">
+              <div class="card fc-face fc-front">
+                <div class="muted small" data-i18n="tapToFlip">اضغط أو Enter لقلب البطاقة</div>
+                <span class="word-pos" id="fcPos" hidden></span>
+                <div class="fc-big" id="fcWord">—</div>
+                <div class="muted small" id="fcPhonetic"></div>
+                <div class="btn-row" style="margin-top:8px;">
+                  <button type="button" class="secondary icon-only" id="fcSpeakBtn" title="نطق" aria-label="Speak">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  </button>
+                  <button type="button" class="secondary small-btn" id="fcTurtleBtn" title="نطق بطيء 0.6x" aria-label="Slow 0.6x">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l-3.5-3.5"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+                    <span>0.6x</span>
+                  </button>
+                  <button type="button" class="secondary small-btn" id="fcSpeakExBtn" data-i18n="speakExShort">مثال</button>
+                  <button type="button" class="secondary icon-only" id="fcBookmarkBtn" title="حفظ" aria-label="Bookmark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="card fc-face fc-back">
+                <div class="fc-big" id="fcMeaning" style="color:var(--secondary);">—</div>
+                <div id="fcExample" class="small" style="font-weight:600;"></div>
+                <div id="fcExampleAr" class="muted small"></div>
+                <div id="fcMnemonic" class="muted small" style="font-style:italic;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:center; margin-top:12px;">
+            <button type="button" class="secondary icon-only" id="fcPrevBtn" aria-label="Previous">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <button type="button" class="danger small-btn" id="fcRateRedBtn">
+              <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
+              <span>صعبة</span>
+            </button>
+            <button type="button" class="warning small-btn" id="fcRateYellowBtn">
+              <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
+              <span>متوسطة</span>
+            </button>
+            <button type="button" class="secondary small-btn" id="fcFlipBtn" data-i18n="flipBtn">اقلب</button>
+            <button type="button" class="accent small-btn" id="fcRateGreenBtn">
+              <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
+              <span>متقنة</span>
+            </button>
+            <button type="button" class="secondary icon-only" id="fcNextBtn" aria-label="Next">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
+          <p class="muted small" style="text-align:center;" data-i18n="kbHint">اختصارات: Space نطق • Enter قلب • الأسهم تنقل</p>
+        </div>
+
+        <!-- TAB: AUTO-PLAY LISTENING -->
+        <div id="tabListen" hidden>
+          <div class="card listen-stage">
+            <div class="btn-row" style="justify-content:center;">
+              <span class="level-pill" id="listenCounter">0 / 0</span>
+              <span class="level-pill sec" id="listenSleepLeft" hidden></span>
+            </div>
+            <div class="listen-word" id="listenWord">—</div>
+            <div class="muted small" id="listenPhonetic"></div>
+            <div id="listenMeaning" style="font-size:1.25rem; font-weight:700; color:var(--secondary); margin:6px 0;"></div>
+            <div class="muted small" id="listenExample"></div>
+            <div class="btn-row" style="justify-content:center; margin-top:16px;">
+              <button type="button" class="secondary icon-only" id="listenPrevBtn" aria-label="Previous">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button type="button" class="accent" id="listenPlayPauseBtn">
+                <svg id="listenPlayIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <svg id="listenPauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+                <span id="listenPlayLabel" data-i18n="playBtn">تشغيل</span>
+              </button>
+              <button type="button" class="secondary icon-only" id="listenNextBtn" aria-label="Next">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+              <button type="button" class="secondary small-btn" id="listenTurtleBtn" aria-label="Slow 0.6x">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l-3.5-3.5"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+                <span>0.6x</span>
+              </button>
+              <button type="button" class="secondary small-btn" id="listenShuffleBtn" data-i18n="shuffle">خلط</button>
+              <button type="button" class="danger small-btn" id="listenStopBtn" data-i18n="stopBtn">إيقاف</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="two-col" style="margin-bottom:8px;">
+              <label class="switch-row" style="margin:0;">
+                <span data-i18n="showMeaningListen">إظهار المعنى أثناء الاستماع</span>
+                <input type="checkbox" id="listenShowMeaningCheck" checked />
+              </label>
+              <label class="switch-row" style="margin:0;">
+                <span data-i18n="onlyUnlearnedListen">الصعبة / غير المدروسة فقط</span>
+                <input type="checkbox" id="listenOnlyUnlearnedCheck" />
+              </label>
+            </div>
+            <div class="listen-controls-grid">
+              <div class="slider-box">
+                <div class="slider-label"><label for="listenRateSlider" data-i18n="speechRate">سرعة النطق</label><strong id="listenRateVal">1.00x</strong></div>
+                <input id="listenRateSlider" type="range" min="0.5" max="1.5" step="0.05" value="1" />
+              </div>
+              <div class="slider-box">
+                <div class="slider-label"><label for="listenIntervalSlider" data-i18n="pauseInterval">الفاصل بين الكلمات</label><strong id="listenIntervalVal">2.0s</strong></div>
+                <input id="listenIntervalSlider" type="range" min="1" max="10" step="0.5" value="2" />
+              </div>
+              <div class="slider-box">
+                <div class="slider-label"><label for="listenVolSlider" data-i18n="volumeLabel">مستوى الصوت</label><strong id="listenVolVal">100%</strong></div>
+                <input id="listenVolSlider" type="range" min="0.1" max="1" step="0.05" value="1" />
+              </div>
+              <div class="slider-box">
+                <label class="field-label" style="margin-top:0;" for="listenRepeatSelect" data-i18n="repeatLabel">تكرار الكلمة</label>
+                <select id="listenRepeatSelect">
+                  <option value="1">1×</option>
+                  <option value="2">2×</option>
+                  <option value="3">3×</option>
+                </select>
+              </div>
+              <div class="slider-box">
+                <label class="field-label" style="margin-top:0;" for="listenSeqSelect" data-i18n="smartSeq">نمط القراءة</label>
+                <select id="listenSeqSelect">
+                  <option value="word">الكلمة فقط</option>
+                  <option value="word-example">كلمة ← وقفة ← مثال</option>
+                </select>
+              </div>
+              <div class="slider-box">
+                <label class="field-label" style="margin-top:0;" for="listenSleepSelect" data-i18n="sleepTimer">مؤقت الإغلاق</label>
+                <select id="listenSleepSelect">
+                  <option value="0">إيقاف المؤقت</option>
+                  <option value="10">10 دقائق</option>
+                  <option value="15">15 دقيقة</option>
+                  <option value="30">30 دقيقة</option>
+                </select>
+              </div>
+              <div class="slider-box">
+                <label class="field-label" style="margin-top:0;" for="listenAccentSelect" data-i18n="accentLabel">اللهجة</label>
+                <select id="listenAccentSelect">
+                  <option value="ALL">الكل (All)</option>
+                  <option value="US">الأمريكية (US)</option>
+                  <option value="UK">البريطانية (UK)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: PRACTICE & MINI-GAMES -->
+        <div id="tabPractice" hidden>
+          <div class="btn-row">
+            <select id="practiceFilterSelect" style="width:auto; min-width:165px;">
+              <option value="all" data-i18n="quizFilterAll">كل الكلمات</option>
+              <option value="hard" data-i18n="quizFilterHard">الصعبة / غير المدروسة</option>
+            </select>
+            <button type="button" class="small-btn" id="practiceQuiz5Btn" data-i18n="quiz5">اختبار (5)</button>
+            <button type="button" class="secondary small-btn" id="practiceQuiz10Btn" data-i18n="quiz10">اختبار (10)</button>
+            <button type="button" class="secondary small-btn" id="practiceReverseBtn" data-i18n="reverseQuizBtn">عربي ← إنجليزي</button>
+            <button type="button" class="secondary small-btn" id="practiceAudioQuizBtn" data-i18n="audioQuizBtn">استماع فقط</button>
+            <button type="button" class="secondary small-btn" id="practiceFillBtn" data-i18n="fillQuizBtn">إكمال الفراغ</button>
+            <button type="button" class="secondary small-btn" id="practiceMatchBtn" data-i18n="matchGameBtn">المطابقة (30ث)</button>
+            <button type="button" class="secondary small-btn" id="practiceSpellBtn" data-i18n="spellGameBtn">إملاء صوتي</button>
+            <button type="button" class="secondary small-btn" id="practiceSpeedBtn" data-i18n="speedRoundBtn">تحدي السرعة (5ث)</button>
+          </div>
+          <div id="gameArena" class="game-arena"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM TAB BAR -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Navigation">
+      <button type="button" class="is-active" data-nav="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span data-i18n="navHome">الرئيسية</span>
+      </button>
+      <button type="button" data-nav="levels">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span data-i18n="navLessons">الدروس</span>
+      </button>
+      <button type="button" data-nav="bookmarks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span data-i18n="navSaved">المحفوظات</span>
+      </button>
+      <button type="button" data-nav="audio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <span data-i18n="navAudio">الصوت</span>
+      </button>
+    </nav>
+
+    <!-- STICKY MINI PLAYER -->
+    <div id="miniPlayer" class="mini-player" hidden>
+      <div>
+        <strong id="miniPlayerWord">—</strong>
+        <div class="muted small" id="miniPlayerMeta">1.00x • 2.0s</div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="secondary icon-only" id="miniPrevBtn" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button type="button" class="accent icon-only" id="miniToggleBtn" aria-label="Play or Pause">
+          <svg id="miniPlayIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <svg id="miniPauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        </button>
+        <button type="button" class="secondary icon-only" id="miniNextBtn" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        </button>
+        <button type="button" class="danger icon-only" id="miniStopBtn" aria-label="Stop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUDIO HUB MODAL -->
+  <div id="audioModal" class="overlay" hidden>
+    <div class="modal-card">
+      <div class="section-head">
+        <h3 class="section-title" data-i18n="audioHubTitle">مركز التحكم بالصوت والاستماع</h3>
+        <button type="button" class="secondary icon-only" id="closeAudioModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <label class="field-label" for="audioAccentSelect" data-i18n="accentLabel">اللهجة</label>
+      <select id="audioAccentSelect">
+        <option value="ALL">الكل (All English)</option>
+        <option value="US">الأمريكية (US)</option>
+        <option value="UK">البريطانية (UK)</option>
+      </select>
+
+      <label class="field-label" id="voiceDropdownLabel" data-i18n="voiceLabel">الصوت المعتمد</label>
+      <div class="custom-select" id="voiceDropdown">
+        <button type="button" class="custom-select-trigger" id="voiceTrigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="voiceDropdownLabel voiceTriggerLabel" aria-controls="voiceMenu">
+          <span id="voiceTriggerLabel">...</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <ul class="custom-select-menu" id="voiceMenu" role="listbox" hidden></ul>
       </div>
 
       <div class="slider-grid">
         <div class="slider-box">
-          <div class="slider-label">
-            <label for="rateSlider">السرعة</label>
-            <strong id="rateValue">1.00x</strong>
-          </div>
+          <div class="slider-label"><label for="rateSlider" data-i18n="speechRate">سرعة النطق</label><strong id="rateValue">1.00x</strong></div>
           <input id="rateSlider" type="range" min="0.5" max="1.5" step="0.05" value="1.0" />
         </div>
-
         <div class="slider-box">
-          <div class="slider-label">
-            <label for="pitchSlider">النبرة</label>
-            <strong id="pitchValue">1.00</strong>
-          </div>
+          <div class="slider-label"><label for="intervalSlider" data-i18n="pauseInterval">الفاصل بين الكلمات</label><strong id="intervalValue">2.0s</strong></div>
+          <input id="intervalSlider" type="range" min="1" max="10" step="0.5" value="2.0" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-label"><label for="pitchSlider" data-i18n="pitchLabel">نبرة الصوت</label><strong id="pitchValue">1.00</strong></div>
           <input id="pitchSlider" type="range" min="0.6" max="1.4" step="0.05" value="1.0" />
         </div>
+        <div class="slider-box">
+          <div class="slider-label"><label for="volumeSlider" data-i18n="volumeLabel">مستوى الصوت</label><strong id="volumeValue">100%</strong></div>
+          <input id="volumeSlider" type="range" min="0.1" max="1.0" step="0.05" value="1.0" />
+        </div>
       </div>
 
-      <div class="btn-row">
-        <button class="icon-btn" id="testVoiceBtn" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="6 4 20 12 6 20 6 4"/>
-          </svg>
-          <span>تجربة الصوت</span>
-        </button>
-        <button class="secondary icon-btn" id="resetVoiceBtn" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-            <polyline points="3 3 3 8 8 8"/>
-          </svg>
-          <span>إعادة الضبط</span>
-        </button>
+      <div class="two-col" style="margin-bottom:6px;">
+        <div>
+          <label class="field-label" for="repeatSelect" data-i18n="repeatLabel">تكرار الكلمة</label>
+          <select id="repeatSelect">
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+            <option value="3">3×</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="audioSeqSelect" data-i18n="smartSeq">نمط القراءة</label>
+          <select id="audioSeqSelect">
+            <option value="word">الكلمة فقط</option>
+            <option value="word-example">كلمة ← وقفة ← مثال</option>
+          </select>
+        </div>
       </div>
-    </section>
 
-    <section class="levels-section">
-      <div class="section-head" style="margin-bottom: 12px;">
-        <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 2 7 12 12 22 7 12 2"/>
-          <polyline points="2 17 12 22 22 17"/>
-          <polyline points="2 12 12 17 22 12"/>
-        </svg>
-        <h2>المستويات (A1 → C2)</h2>
+      <label class="switch-row">
+        <span data-i18n="autoplayCardLabel">تشغيل الصوت تلقائياً عند فتح البطاقة</span>
+        <input type="checkbox" id="autoplayCheck" checked />
+      </label>
+
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" id="testVoiceBtn" data-i18n="testVoice">تجربة الصوت</button>
+        <button type="button" class="secondary" id="resetVoiceBtn" data-i18n="resetVoice">إعادة الضبط</button>
       </div>
-      <div class="grid" id="levelsGrid"></div>
-    </section>
+    </div>
+  </div>
 
-    <section class="card sync-panel" id="syncPanel" hidden>
+  <!-- SETTINGS, COLORS, LITE MODE & SHARE MODAL -->
+  <div id="settingsModal" class="overlay" hidden>
+    <div class="modal-card wide">
       <div class="section-head">
-        <svg class="section-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-        </svg>
-        <h2>الحساب والمزامنة</h2>
-      </div>
-      <p class="muted" id="syncStatusText" style="margin-bottom: 14px;">أنت الآن في وضع الضيف (الحفظ محلي أوفلاين). سجّل دخولك لحفظ تقدمك ومزامنته:</p>
-
-      <div class="auth-primary card" id="signedInBox" hidden>
-        <p class="muted">تم تسجيل الدخول بالحساب:</p>
-        <p class="account-name"><strong id="signedInUser"></strong></p>
-        <div class="btn-row">
-          <button type="button" class="secondary icon-btn" id="signOutBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-            <span>تسجيل الخروج</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="auth-primary card" id="authFormBox">
-        <label class="field-label" for="usernameInput">اسم المستخدم</label>
-        <input id="usernameInput" type="text" autocomplete="username" maxlength="40" placeholder="مثال: ahmed" />
-
-        <label class="field-label" for="passwordInput">كلمة المرور</label>
-        <input id="passwordInput" type="password" autocomplete="current-password" minlength="6" placeholder="أدخل كلمة المرور" />
-
-        <div class="btn-row">
-          <button type="button" class="icon-btn" id="signInUsernameBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-              <polyline points="10 17 15 12 10 7"/>
-              <line x1="15" y1="12" x2="3" y2="12"/>
-            </svg>
-            <span>تسجيل الدخول</span>
-          </button>
-          <button type="button" class="secondary icon-btn" id="signUpUsernameBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="8.5" cy="7" r="4"/>
-              <line x1="20" y1="8" x2="20" y2="14"/>
-              <line x1="23" y1="11" x2="17" y2="11"/>
-            </svg>
-            <span>إنشاء حساب</span>
-          </button>
-        </div>
-
-        <div id="authMsg" class="status-msg" role="status" aria-live="polite"></div>
-
-        <div class="divider"><span>أو</span></div>
-
-        <button type="button" class="secondary icon-btn full-width" id="toggleOtherAuthBtn" aria-expanded="false" aria-controls="otherAuthOptions">
-          <svg class="toggle-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"/>
-          </svg>
-          <span>خيارات تسجيل الدخول الأخرى</span>
+        <h3 class="section-title" data-i18n="settingsTitle">التخصيص والألوان والأداء</h3>
+        <button type="button" class="secondary icon-only" id="closeSettingsModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
-      <div class="grid other-auth-grid" id="otherAuthOptions" hidden>
-        <div class="card">
-          <div class="card-head">
-            <h4>دخول بحساب Google</h4>
-          </div>
-          <p class="muted card-desc">بضغطة واحدة بدون كلمة مرور.</p>
-          <button type="button" class="secondary icon-btn full-width" id="googleSignInBtn">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-            <span>المتابعة باستخدام Google</span>
-          </button>
+      <div class="two-col" style="margin-bottom:8px;">
+        <div>
+          <label class="field-label" for="perfModeSelect" data-i18n="perfLabel">الوضع الخفيف (Lite Mode)</label>
+          <select id="perfModeSelect">
+            <option value="full">كامل (كل الأنيميشن والمؤثرات)</option>
+            <option value="balanced">متوازن (انتقالات خفيفة بدون بلور)</option>
+            <option value="lite">خفيف جداً (بدون أي مؤثرات أو أنيميشن)</option>
+          </select>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="7.5" cy="15.5" r="5.5"/>
-              <path d="m21 2-9.6 9.6"/>
-              <path d="m15.5 7.5 3 3L22 7l-3-3"/>
-            </svg>
-            <h4>رمز المزامنة الخاص (Sync Code)</h4>
-          </div>
-          <input id="syncCodeInput" type="text" maxlength="64" placeholder="اكتب رمزاً خاصاً بك (مثل: ali-2026)" />
-          <div class="btn-row">
-            <button type="button" id="checkSyncCodeBtn">فحص التوفر</button>
-            <button type="button" class="secondary" id="useSyncCodeBtn">حفظ / استعادة</button>
-          </div>
-          <div id="syncCodeMsg" class="status-msg" role="status" aria-live="polite"></div>
+        <div>
+          <label class="field-label" for="dailyGoalSelect" data-i18n="dailyGoalTitle">الهدف اليومي</label>
+          <select id="dailyGoalSelect">
+            <option value="10">10 كلمات / يوم</option>
+            <option value="20">20 كلمة / يوم</option>
+            <option value="50">50 كلمة / يوم</option>
+          </select>
         </div>
-
-        <div class="card">
-          <div class="card-head">
-            <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="4" width="20" height="16" rx="2"/>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-            </svg>
-            <h4>الرابط السحري (Magic Link)</h4>
-          </div>
-          <input id="magicEmail" type="email" autocomplete="email" placeholder="example@gmail.com" />
-          <button type="button" class="full-width" id="magicLinkBtn">إرسال رابط الدخول</button>
-          <div id="magicMsg" class="status-msg" role="status" aria-live="polite"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head">
-            <svg class="inline-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <ellipse cx="12" cy="5" rx="9" ry="3"/>
-              <path d="M3 5v14a9 3 0 0 0 18 0V5"/>
-              <path d="M3 12a9 3 0 0 0 18 0"/>
-            </svg>
-            <h4>النسخ الاحتياطي المحلي (JSON)</h4>
-          </div>
-          <p class="muted card-desc">تصدير أو استيراد تقدمك وإعداداتك كملف JSON أوفلاين.</p>
-          <div class="btn-row">
-            <button type="button" class="secondary icon-btn" id="exportJsonBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              <span>تصدير JSON</span>
-            </button>
-            <button type="button" class="secondary icon-btn" id="importJsonBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-              </svg>
-              <span>استيراد JSON</span>
-            </button>
-            <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
-          </div>
-          <div id="backupMsg" class="status-msg" role="status" aria-live="polite"></div>
+        <div>
+          <label class="field-label" for="fontSizeSelect" data-i18n="fontSizeLabel">حجم الخط</label>
+          <select id="fontSizeSelect">
+            <option value="sm">صغير (Small)</option>
+            <option value="md">عادي (Medium)</option>
+            <option value="lg">كبير (Large)</option>
+          </select>
         </div>
       </div>
-    </section>
-  </main>
+
+      <!-- Custom Colors (RGB 0-255 + 6-digit Hex + Presets) -->
+      <div class="card" style="padding:12px; margin-bottom:10px;">
+        <div class="section-head" style="margin-bottom:4px;">
+          <h4 style="margin:0;" data-i18n="colorsTitle">تخصيص الألوان (RGB و Hex)</h4>
+          <button type="button" class="secondary small-btn" id="resetColorsBtn" data-i18n="resetColors">افتراضي</button>
+        </div>
+        <div class="preset-row" id="colorPresetsRow"></div>
+
+        <div class="two-col" style="margin-bottom:0;">
+          <div class="color-box">
+            <div class="color-head">
+              <strong class="small" data-i18n="primaryColor">اللون الأساسي</strong>
+              <div class="btn-row" style="gap:6px;">
+                <span class="color-swatch" id="primarySwatch"></span>
+                <input type="color" class="color-picker-native" id="primaryPicker" aria-label="Primary color picker" />
+              </div>
+            </div>
+            <label class="field-label" style="margin-top:0;" for="primaryHexInput">Hex (6 خانات)</label>
+            <input id="primaryHexInput" type="text" maxlength="7" dir="ltr" placeholder="#FFFFFF" />
+            <div class="rgb-grid">
+              <div><label for="primaryRInput">R (0-255)</label><input id="primaryRInput" type="number" min="0" max="255" dir="ltr" /></div>
+              <div><label for="primaryGInput">G (0-255)</label><input id="primaryGInput" type="number" min="0" max="255" dir="ltr" /></div>
+              <div><label for="primaryBInput">B (0-255)</label><input id="primaryBInput" type="number" min="0" max="255" dir="ltr" /></div>
+            </div>
+          </div>
+
+          <div class="color-box">
+            <div class="color-head">
+              <strong class="small" data-i18n="secondaryColor">اللون الثانوي</strong>
+              <div class="btn-row" style="gap:6px;">
+                <span class="color-swatch" id="secondarySwatch"></span>
+                <input type="color" class="color-picker-native" id="secondaryPicker" aria-label="Secondary color picker" />
+              </div>
+            </div>
+            <label class="field-label" style="margin-top:0;" for="secondaryHexInput">Hex (6 خانات)</label>
+            <input id="secondaryHexInput" type="text" maxlength="7" dir="ltr" placeholder="#10B981" />
+            <div class="rgb-grid">
+              <div><label for="secondaryRInput">R (0-255)</label><input id="secondaryRInput" type="number" min="0" max="255" dir="ltr" /></div>
+              <div><label for="secondaryGInput">G (0-255)</label><input id="secondaryGInput" type="number" min="0" max="255" dir="ltr" /></div>
+              <div><label for="secondaryBInput">B (0-255)</label><input id="secondaryBInput" type="number" min="0" max="255" dir="ltr" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card visibility toggles -->
+      <div class="card" style="padding:12px; margin-bottom:10px;">
+        <h4 style="margin:0 0 6px;" data-i18n="cardVisTitle">عناصر البطاقة الظاهرة</h4>
+        <div class="vis-grid">
+          <label class="switch-row"><span>النطق الصوتي</span><input type="checkbox" id="visPhoneticCheck" checked /></label>
+          <label class="switch-row"><span>المثال (EN)</span><input type="checkbox" id="visExampleCheck" checked /></label>
+          <label class="switch-row"><span>ترجمة المثال</span><input type="checkbox" id="visExampleArCheck" checked /></label>
+          <label class="switch-row"><span>نوع الكلمة</span><input type="checkbox" id="visPosCheck" checked /></label>
+          <label class="switch-row"><span>الجذر / اللاحقة</span><input type="checkbox" id="visRootCheck" checked /></label>
+          <label class="switch-row"><span>الربط الذهني</span><input type="checkbox" id="visMnemonicCheck" checked /></label>
+        </div>
+      </div>
+
+      <!-- Reminder -->
+      <div class="card" style="padding:12px; margin-bottom:10px;">
+        <label class="switch-row" style="margin:0 0 8px;">
+          <span data-i18n="reminderLabel">تذكير يومي في المتصفح (أثناء فتح التطبيق)</span>
+          <input type="checkbox" id="reminderEnableCheck" />
+        </label>
+        <div class="btn-row">
+          <input id="reminderTimeInput" type="time" value="20:00" style="flex:1;" />
+          <button type="button" class="secondary" id="saveReminderBtn" data-i18n="saveBtn">حفظ</button>
+          <button type="button" class="ghost" id="openActivityLogBtn" data-i18n="activityLogBtn">سجل النشاط</button>
+        </div>
+      </div>
+
+      <!-- Share card -->
+      <div class="card" style="padding:12px;">
+        <h4 style="margin:0 0 6px;" data-i18n="shareTitle">بطاقة مشاركة الإنجاز</h4>
+        <canvas id="shareCanvas" width="900" height="460"></canvas>
+        <div class="btn-row">
+          <button type="button" class="accent" id="downloadShareBtn" data-i18n="downloadCard">تحميل PNG</button>
+          <button type="button" class="secondary" id="nativeShareBtn" data-i18n="shareCardBtn">مشاركة</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SYNC & ACCOUNT MODAL -->
+  <div id="syncModal" class="overlay" hidden>
+    <div class="modal-card wide">
+      <div class="section-head">
+        <h3 class="section-title" data-i18n="syncTitle">الحساب والمزامنة</h3>
+        <button type="button" class="secondary icon-only" id="closeSyncModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="section-head" style="margin-bottom:8px;">
+        <p class="muted small" id="syncStatusText" style="margin:0;"></p>
+        <div class="btn-row">
+          <span class="level-pill" id="sessionLeftText" hidden></span>
+          <button type="button" class="secondary small-btn" id="syncExtendSessionBtn" hidden data-i18n="extendBtn">تمديد ساعة</button>
+        </div>
+      </div>
+
+      <!-- Profile customization (Display name & avatar letter, hides email on share card) -->
+      <div class="card" style="margin-bottom:10px; padding:12px;">
+        <h4 style="margin:0 0 6px;" data-i18n="profileTitle">تخصيص الاسم والرمز (للبطاقة)</h4>
+        <div class="btn-row">
+          <input id="profileDisplayName" type="text" style="flex:2; min-width:150px;" placeholder="الاسم المعروض" />
+          <input id="profileAvatarLetter" type="text" maxlength="2" style="width:72px; text-align:center;" placeholder="أ" />
+          <button type="button" class="secondary small-btn" id="saveProfileBtn" data-i18n="saveBtn">حفظ</button>
+        </div>
+        <div id="profileMsg" class="status-msg" role="status"></div>
+      </div>
+
+      <div class="card" id="signedInBox" hidden style="margin-bottom:10px;">
+        <div class="muted small" data-i18n="signedInAs">مسجل الدخول بالحساب:</div>
+        <div style="font-size:1.05rem; font-weight:800; margin:4px 0 10px;" id="signedInUser"></div>
+        <button type="button" class="danger small-btn" id="signOutBtn" data-i18n="signOut">تسجيل الخروج</button>
+      </div>
+
+      <div class="card" id="authFormBox" style="margin-bottom:10px;">
+        <label class="field-label" for="usernameInput" data-i18n="userOrEmail">اسم المستخدم أو البريد الإلكتروني</label>
+        <input id="usernameInput" type="text" autocomplete="username" placeholder="ahmed / example@gmail.com" />
+        <label class="field-label" for="passwordInput" data-i18n="password">كلمة المرور</label>
+        <input id="passwordInput" type="password" autocomplete="current-password" placeholder="••••••" />
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" id="signInUsernameBtn" data-i18n="signIn">تسجيل الدخول</button>
+          <button type="button" class="secondary" id="signUpUsernameBtn" data-i18n="signUp">إنشاء حساب</button>
+        </div>
+        <div id="modalAuthMsg" class="status-msg" role="status"></div>
+      </div>
+
+      <div class="two-col" style="margin-bottom:0;">
+        <div class="card" style="padding:12px;">
+          <h4 style="margin:0 0 8px;">Google OAuth</h4>
+          <button type="button" class="secondary full-width" id="googleSignInBtn" data-i18n="googleBtn">المتابعة عبر Google</button>
+          <div class="divider"><span data-i18n="magicLabel">الرابط السحري</span></div>
+          <input id="magicEmail" type="email" placeholder="example@gmail.com" />
+          <button type="button" class="secondary full-width" style="margin-top:8px;" id="magicLinkBtn" data-i18n="sendLink">إرسال رابط الدخول</button>
+          <div id="magicMsg" class="status-msg" role="status"></div>
+        </div>
+
+        <div class="card" style="padding:12px;">
+          <h4 style="margin:0 0 8px;" data-i18n="syncCodeTitle">رمز المزامنة الخاص (Sync Code)</h4>
+          <input id="syncCodeInput" type="text" maxlength="64" placeholder="ali-2026" />
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" id="checkSyncCodeBtn" class="small-btn" data-i18n="checkBtn">فحص</button>
+            <button type="button" class="secondary small-btn" id="useSyncCodeBtn" data-i18n="saveRestoreBtn">حفظ / استعادة</button>
+          </div>
+          <div id="syncCodeMsg" class="status-msg" role="status"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:10px; padding:12px;">
+        <h4 style="margin:0 0 8px;" data-i18n="backupTitle">النسخ الاحتياطي والتصدير</h4>
+        <div class="btn-row">
+          <button type="button" class="secondary small-btn" id="exportJsonBtn" data-i18n="exportBtn">تصدير JSON</button>
+          <button type="button" class="secondary small-btn" id="importJsonBtn" data-i18n="importBtn">استيراد JSON</button>
+          <button type="button" class="secondary small-btn" id="exportAllAnkiBtn">تصدير المحفوظات Anki CSV</button>
+          <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
+        </div>
+        <div id="backupMsg" class="status-msg" role="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div id="cmdPaletteModal" class="overlay" hidden>
+    <div class="modal-card">
+      <div class="section-head" style="margin-bottom:8px;">
+        <h3 class="section-title" data-i18n="cmdTitle">لوحة الأوامر والبحث السريع (Ctrl+K)</h3>
+        <button type="button" class="secondary icon-only" id="closeCmdModalBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input id="cmdInput" type="search" placeholder="اكتب اسم كلمة أو أمر (A1, Dark, Light, SRS, Lite)..." />
+      <div id="cmdResults" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <!-- LOCAL SECURITY / ACTIVITY LOG MODAL -->
+  <div id="activityLogModal" class="overlay" hidden>
+    <div class="modal-card">
+      <div class="section-head">
+        <h3 class="section-title" data-i18n="activityLogTitle">سجل النشاط المحلي</h3>
+        <div class="btn-row">
+          <button type="button" class="danger small-btn" id="clearActivityLogBtn" data-i18n="clear">مسح</button>
+          <button type="button" class="secondary icon-only" id="closeActivityLogBtn" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="activityLogList" class="log-list"></div>
+    </div>
+  </div>
 
   <script src="supabase-config.js"></script>
   <script src="audio.js"></script>
