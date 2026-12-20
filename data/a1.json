@@ -1,0 +1,61 @@
+{
+  "id": "a1",
+  "label": "A1",
+  "title": "مبتدئ",
+  "lessons": [
+    {
+      "id": "a1-l1",
+      "titleAr": "التحيات والأساسيات",
+      "titleEn": "Greetings & Basics",
+      "words": [
+        { "en": "hello", "ar": "مرحباً", "phonetic": "/həˈloʊ/", "pos": "interj", "example": "Hello, how are you today?", "exampleAr": "مرحباً، كيف حالك اليوم؟" },
+        { "en": "goodbye", "ar": "وداعاً", "phonetic": "/ˌɡʊdˈbaɪ/", "pos": "interj", "example": "Goodbye, see you tomorrow.", "exampleAr": "وداعاً، أراك غداً." },
+        { "en": "please", "ar": "من فضلك", "phonetic": "/pliːz/", "pos": "adv", "example": "Please open the door.", "exampleAr": "من فضلك افتح الباب." },
+        { "en": "thank", "ar": "يشكر", "phonetic": "/θæŋk/", "pos": "verb", "example": "I want to thank you for your help.", "exampleAr": "أريد أن أشكرك على مساعدتك." },
+        { "en": "sorry", "ar": "آسف", "phonetic": "/ˈsɒri/", "pos": "adj", "example": "I am sorry for being late.", "exampleAr": "أنا آسف لتأخري." },
+        { "en": "yes", "ar": "نعم", "phonetic": "/jɛs/", "pos": "adv", "example": "Yes, I understand this lesson.", "exampleAr": "نعم، أنا أفهم هذا الدرس." },
+        { "en": "no", "ar": "لا", "phonetic": "/noʊ/", "pos": "adv", "example": "No, I do not need help.", "exampleAr": "لا، لا أحتاج مساعدة." },
+        { "en": "and", "ar": "و", "phonetic": "/ænd/", "pos": "conj", "example": "Tea and coffee are ready.", "exampleAr": "الشاي والقهوة جاهزان." },
+        { "en": "or", "ar": "أو", "phonetic": "/ɔːr/", "pos": "conj", "example": "Do you want water or juice?", "exampleAr": "هل تريد ماءً أم عصيراً؟" },
+        { "en": "but", "ar": "لكن", "phonetic": "/bʌt/", "pos": "conj", "example": "It is small, but very useful.", "exampleAr": "إنه صغير، لكنه مفيد جداً." },
+        { "en": "name", "ar": "اسم", "phonetic": "/neɪm/", "pos": "noun", "example": "What is your name?", "exampleAr": "ما هو اسمك؟" },
+        { "en": "friend", "ar": "صديق", "phonetic": "/frɛnd/", "pos": "noun", "example": "Ali is my best friend.", "exampleAr": "علي هو أفضل صديق لي." },
+        { "en": "family", "ar": "عائلة", "phonetic": "/ˈfæməli/", "pos": "noun", "example": "My family lives in Jeddah.", "exampleAr": "عائلتي تعيش في جدة." },
+        { "en": "house", "ar": "منزل", "phonetic": "/haʊs/", "pos": "noun", "example": "This house is clean and quiet.", "exampleAr": "هذا المنزل نظيف وهادئ." },
+        { "en": "room", "ar": "غرفة", "phonetic": "/ruːm/", "pos": "noun", "example": "My room has a big window.", "exampleAr": "غرفتي فيها نافذة كبيرة." },
+        { "en": "water", "ar": "ماء", "phonetic": "/ˈwɔːtər/", "pos": "noun", "example": "Please drink more water.", "exampleAr": "من فضلك اشرب المزيد من الماء." },
+        { "en": "food", "ar": "طعام", "phonetic": "/fuːd/", "pos": "noun", "example": "The food here is fresh.", "exampleAr": "الطعام هنا طازج." },
+        { "en": "time", "ar": "وقت", "phonetic": "/taɪm/", "pos": "noun", "example": "What time is it now?", "exampleAr": "كم الساعة الآن؟" },
+        { "en": "day", "ar": "يوم", "phonetic": "/deɪ/", "pos": "noun", "example": "Have a great day!", "exampleAr": "أتمنى لك يوماً رائعاً!" },
+        { "en": "night", "ar": "ليل", "phonetic": "/naɪt/", "pos": "noun", "example": "Good night and sleep well.", "exampleAr": "تصبح على خير ونم جيداً." }
+      ]
+    },
+    {
+      "id": "a1-l2",
+      "titleAr": "الأفعال والأشياء اليومية",
+      "titleEn": "Daily Verbs & Objects",
+      "words": [
+        { "en": "book", "ar": "كتاب", "phonetic": "/bʊk/", "pos": "noun", "example": "I read a book every night.", "exampleAr": "أقرأ كتاباً كل ليلة." },
+        { "en": "pen", "ar": "قلم", "phonetic": "/pɛn/", "pos": "noun", "example": "Do you have a blue pen?", "exampleAr": "هل لديك قلم أزرق؟" },
+        { "en": "phone", "ar": "هاتف", "phonetic": "/foʊn/", "pos": "noun", "example": "My phone is on the desk.", "exampleAr": "هاتفي على المكتب." },
+        { "en": "charger", "ar": "شاحن", "phonetic": "/ˈtʃɑːrdʒər/", "pos": "noun", "example": "I forgot my charger at home.", "exampleAr": "نسيت شاحني في المنزل." },
+        { "en": "mouse", "ar": "فأرة / فأر", "phonetic": "/maʊs/", "pos": "noun", "example": "The wireless mouse works fast.", "exampleAr": "الفأرة اللاسلكية تعمل بسرعة." },
+        { "en": "door", "ar": "باب", "phonetic": "/dɔːr/", "pos": "noun", "example": "Close the door quietly.", "exampleAr": "أغلق الباب بهدوء." },
+        { "en": "chair", "ar": "كرسي", "phonetic": "/tʃɛər/", "pos": "noun", "example": "Please sit on this chair.", "exampleAr": "من فضلك اجلس على هذا الكرسي." },
+        { "en": "table", "ar": "طاولة", "phonetic": "/ˈteɪbəl/", "pos": "noun", "example": "Put the keys on the table.", "exampleAr": "ضع المفاتيح على الطاولة." },
+        { "en": "go", "ar": "يذهب", "phonetic": "/ɡoʊ/", "pos": "verb", "example": "I go to work early.", "exampleAr": "أذهب إلى العمل مبكراً." },
+        { "en": "come", "ar": "يأتي", "phonetic": "/kʌm/", "pos": "verb", "example": "Come here for a second.", "exampleAr": "تعال هنا للحظة." },
+        { "en": "eat", "ar": "يأكل", "phonetic": "/iːt/", "pos": "verb", "example": "We eat breakfast at seven.", "exampleAr": "نأكل الفطور الساعة السابعة." },
+        { "en": "drink", "ar": "يشرب", "phonetic": "/drɪŋk/", "pos": "verb", "example": "I drink tea in the morning.", "exampleAr": "أشرب الشاي في الصباح." },
+        { "en": "read", "ar": "يقرأ", "phonetic": "/riːd/", "pos": "verb", "example": "She likes to read stories.", "exampleAr": "هي تحب قراءة القصص." },
+        { "en": "write", "ar": "يكتب", "phonetic": "/raɪt/", "pos": "verb", "example": "Write your answer clearly.", "exampleAr": "اكتب إجابتك بوضوح." },
+        { "en": "speak", "ar": "يتحدث", "phonetic": "/spiːk/", "pos": "verb", "example": "I speak Arabic and English.", "exampleAr": "أتحدث العربية والإنجليزية." },
+        { "en": "listen", "ar": "يستمع", "phonetic": "/ˈlɪsən/", "pos": "verb", "example": "Listen carefully to the audio.", "exampleAr": "استمع جيداً إلى الصوت." },
+        { "en": "learn", "ar": "يتعلم", "phonetic": "/lɜːrn/", "pos": "verb", "example": "I learn new words every day.", "exampleAr": "أتعلم كلمات جديدة كل يوم." },
+        { "en": "work", "ar": "يعمل / عمل", "phonetic": "/wɜːrk/", "pos": "verb", "example": "They work in the city center.", "exampleAr": "هم يعملون في وسط المدينة." },
+        { "en": "good", "ar": "جيد", "phonetic": "/ɡʊd/", "pos": "adj", "example": "That is a very good idea.", "exampleAr": "هذه فكرة جيدة جداً." },
+        { "en": "new", "ar": "جديد", "phonetic": "/njuː/", "pos": "adj", "example": "I bought a new notebook.", "exampleAr": "اشتريت دفتراً جديداً." }
+      ]
+    }
+  ]
+}
