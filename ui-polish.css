@@ -1,0 +1,228 @@
+/* === UI POLISH & AMOLED UNIFIED THEME === */
+:root {
+  --p-bg: #f6f7f9;
+  --p-surface: #ffffff;
+  --p-surface-2: #f0f2f5;
+  --p-border: #d4d8e0;
+  --p-border-strong: #9ca3af;
+  --p-text: #111827;
+  --p-muted: #4b5563;
+  --p-accent: #10b981;
+  --p-accent-soft: rgba(16, 185, 129, 0.14);
+}
+
+html[data-theme="dark"],
+body.dark,
+html.dark,
+[data-theme="dark"] {
+  --p-bg: #000000;
+  --p-surface: #0b0b0e;
+  --p-surface-2: #121217;
+  --p-border: #2a2a33;
+  --p-border-strong: #464655;
+  --p-text: #f4f4f6;
+  --p-muted: #a1a1aa;
+  --bg: #000000 !important;
+  --surface: #0b0b0e !important;
+  --surface-2: #121217 !important;
+  --surface-3: #18181f !important;
+  --border: #2a2a33 !important;
+  --border-strong: #464655 !important;
+  --text: #f4f4f6 !important;
+  --muted: #a1a1aa !important;
+}
+
+body {
+  background: var(--p-bg) !important;
+  color: var(--p-text) !important;
+}
+
+/* إصلاح جذري لأيقونة الشمس والقمر في الهيدر */
+#themeIconSun[hidden],
+#themeIconMoon[hidden],
+svg[hidden],
+[hidden] {
+  display: none !important;
+}
+
+/* منع الفلاش الأبيض في الوضع الداكن وتوحيد كل البطاقات والأزرار */
+html[data-theme="dark"] .level-card,
+html[data-theme="dark"] .lesson-card,
+html[data-theme="dark"] .word-card,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .quiz-option,
+html[data-theme="dark"] button:not(.b2-toggle.is-on):not(.is-ok):not(.is-bad) {
+  background: var(--p-surface) !important;
+  color: var(--p-text) !important;
+  border: 1px solid var(--p-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] button:hover:not(:disabled),
+html[data-theme="dark"] .level-card:hover,
+html[data-theme="dark"] .lesson-card:hover {
+  border-color: var(--p-border-strong) !important;
+  background: var(--p-surface-2) !important;
+}
+
+/* حالة التفعيل (اضغط تنوّر / اضغط ثاني تنطفي) */
+button.is-active,
+button.is-selected,
+button[aria-pressed="true"],
+.b2-tab-btn.is-active,
+.lesson-tab.is-active {
+  border-color: var(--p-accent) !important;
+  box-shadow: 0 0 0 1px var(--p-accent) inset !important;
+  background: var(--p-accent-soft) !important;
+  color: var(--p-text) !important;
+}
+
+/* تنظيف الفواصل والخطوط في القوائم والمدخلات */
+input, textarea, select {
+  background: var(--p-surface-2) !important;
+  color: var(--p-text) !important;
+  border: 1px solid var(--p-border) !important;
+  border-radius: 10px;
+}
+
+/* إخفاء الأقسام المكررة من الواجهة الرئيسية (تبقى نظيفة) */
+.p-clean-hidden {
+  display: none !important;
+}
+
+/* القوائم المنسدلة المخصّصة بثيم الموقع */
+.p-dd-wrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 140px;
+}
+.p-dd-btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 10px;
+  background: var(--p-surface-2) !important;
+  color: var(--p-text) !important;
+  border: 1px solid var(--p-border) !important;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.p-dd-btn[aria-expanded="true"] {
+  border-color: var(--p-accent) !important;
+  box-shadow: 0 0 0 1px var(--p-accent) inset !important;
+}
+.p-dd-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  min-width: 100%;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 1500;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.p-dd-menu[hidden] { display: none !important; }
+.p-dd-item {
+  width: 100%;
+  text-align: start;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--p-text) !important;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+.p-dd-item:hover,
+.p-dd-item.is-selected {
+  background: var(--p-accent-soft) !important;
+  border-color: var(--p-accent) !important;
+}
+
+/* شريط التذكير اللطيف عند فتح التطبيق */
+#pWelcomeBanner {
+  margin: 8px auto;
+  max-width: 980px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-border);
+  color: var(--p-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+#pWelcomeBanner button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+/* صندوق إعدادات التنظيف (اتجاه السحب + تصفير العداد التجريبي) */
+.p-settings-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.p-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+.p-danger-btn {
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  color: #ef4444 !important;
+}
+
+/* === STEP2_ENHANCEMENTS_START === */
+.b2-skill-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.b2-skill-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: var(--p-surface-2); border: 1px solid var(--p-border); }
+.b2-skill-card.is-selected { border-color: var(--p-accent); box-shadow: 0 0 0 1px var(--p-accent) inset; }
+.b2-skill-card.is-off { opacity: 0.65; }
+.b2-skill-open { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; background: transparent !important; border: none !important; padding: 2px 4px; color: var(--p-text) !important; cursor: pointer; font-weight: 700; box-shadow: none !important; }
+.b2-skill-cnt { font-size: 0.8rem; color: var(--p-muted); font-weight: 600; }
+.b2-cat-toggle { width: 100%; min-height: 34px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+html[data-theme="dark"] .b2-cat-toggle.is-on, .b2-cat-toggle.is-on { background: rgba(16, 185, 129, 0.22) !important; border-color: #10b981 !important; color: #34d399 !important; }
+html[data-theme="dark"] .b2-cat-toggle.is-partial, .b2-cat-toggle.is-partial { background: rgba(245, 158, 11, 0.16) !important; border-color: #f59e0b !important; color: #fbbf24 !important; }
+html[data-theme="dark"] .b2-cat-toggle.is-off, .b2-cat-toggle.is-off { background: var(--p-surface) !important; border-color: var(--p-border) !important; color: var(--p-muted) !important; }
+
+.b2-count-picker { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--p-surface-2); border: 1px solid var(--p-border); width: 100%; }
+.b2-count-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.b2-count-pill { min-height: 36px; min-width: 52px; padding: 6px 10px; font-size: 0.86rem; border-radius: 10px; }
+.b2-count-input { width: 88px; min-height: 36px; padding: 6px 8px; font-size: 0.86rem; text-align: center; }
+
+.b2-mic-btn { width: 100%; min-height: 48px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html[data-theme="dark"] .b2-mic-btn.is-recording, .b2-mic-btn.is-recording { background: rgba(239, 68, 68, 0.22) !important; border-color: #ef4444 !important; color: #f87171 !important; }
+.b2-transcript-box { padding: 8px 12px; border-radius: 10px; background: var(--p-surface-2); border: 1px solid var(--p-border); font-size: 0.9rem; color: var(--p-text); }
+.b2-playback-wrap { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: var(--p-surface-2); border: 1px solid var(--p-border); }
+.b2-audio-player { width: 100%; height: 38px; }
+.b2-place-intro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 12px 6px; }
+html[data-theme="dark"] .b2-opt-btn.is-ok, html[data-theme="dark"] .b2-place-opt.is-ok, .b2-opt-btn.is-ok { background: rgba(16, 185, 129, 0.2) !important; border-color: #10b981 !important; color: #34d399 !important; }
+html[data-theme="dark"] .b2-opt-btn.is-bad, html[data-theme="dark"] .b2-place-opt.is-bad, .b2-opt-btn.is-bad { background: rgba(239, 68, 68, 0.2) !important; border-color: #ef4444 !important; color: #f87171 !important; }
+#b2PlacementModal { z-index: 1450; }
+@media (max-width: 480px) { .b2-skill-grid { grid-template-columns: 1fr; } }
+/* === STEP2_ENHANCEMENTS_END === */

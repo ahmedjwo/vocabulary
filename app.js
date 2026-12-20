@@ -2169,7 +2169,22 @@
     state.quizStats.total++;
     if (isCorrect) {
       state.quizStats.correct++;
-      bumpDailyActivity(1);
+      (function () {
+        try {
+          const _d = new Date();
+          const _dk = _d.getFullYear() + "-" + String(_d.getMonth() + 1).padStart(2, "0") + "-" + String(_d.getDate()).padStart(2, "0");
+          const _wk = String((word && (word.id || word.en)) || "").trim().toLowerCase();
+          if (_wk) {
+            let _map = JSON.parse(localStorage.getItem("vocab_daily_unique_v1") || "{}");
+            if (!_map || typeof _map !== "object" || !_map[_dk]) { _map = {}; _map[_dk] = {}; }
+            if (!_map[_dk][_wk]) {
+              _map[_dk][_wk] = 1;
+              localStorage.setItem("vocab_daily_unique_v1", JSON.stringify(_map));
+              bumpDailyActivity(1);
+            }
+          } else { bumpDailyActivity(1); }
+        } catch (_e) { bumpDailyActivity(1); }
+      })();
     } else {
       state.mistakes[word.id] = (state.mistakes[word.id] || 0) + 1;
       state.srs[word.id] = { interval: 0, reps: 0, dueAt: Date.now() };
