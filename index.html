@@ -1,0 +1,75 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>vocabulary</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>vocabulary</h1>
+      <p class="muted" id="headerStats">جارٍ تحميل خريطة المنهج...</p>
+    </div>
+    <button class="secondary" id="openSyncBtn">الحساب والمزامنة</button>
+  </header>
+
+  <main>
+    <section class="card" style="margin-bottom: 16px;">
+      <h3>إعدادات الصوت (أوفلاين من جهازك)</h3>
+      <label class="muted">اختر اللهجة والصوت (أمريكي / بريطاني - رجل / امرأة):</label>
+      <select id="voiceSelect"></select>
+      <button onclick="VocabAudio.speak('Welcome to vocabulary! Let us learn English together.')">تجربة الصوت 🔊</button>
+    </section>
+
+    <section>
+      <h2 style="margin-bottom: 12px;">المستويات (A1 → C2)</h2>
+      <div class="grid" id="levelsGrid"></div>
+    </section>
+
+    <section class="card" id="syncPanel" style="margin-top: 20px; display: none;">
+      <h2>الحساب والمزامنة</h2>
+      <p class="muted" style="margin-bottom: 12px;">أنت الآن في وضع الضيف (الحفظ محلي أوفلاين). اختر طريقة المزامنة التي تناسبك:</p>
+
+      <div class="grid">
+        <div class="card">
+          <h4>رمز المزامنة الخاص (Sync Code)</h4>
+          <input id="syncCodeInput" placeholder="اكتب رمزاً خاصاً بك (مثل: ali-2026)" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button onclick="handleCheckSyncCode()">فحص التوفر</button>
+            <button class="secondary" onclick="handleUseSyncCode()">حفظ / استعادة</button>
+          </div>
+          <p id="syncCodeMsg" class="muted" style="margin-top:8px;"></p>
+        </div>
+
+        <div class="card">
+          <h4>الرابط السحري (Magic Link)</h4>
+          <input id="magicEmail" type="email" placeholder="example@gmail.com" />
+          <button onclick="handleMagicLink()">إرسال رابط الدخول</button>
+          <p id="magicMsg" class="muted" style="margin-top:8px;"></p>
+        </div>
+
+        <div class="card">
+          <h4>دخول بحساب Google</h4>
+          <p class="muted" style="margin-bottom:10px;">بضغطة واحدة بدون كلمة مرور.</p>
+          <button onclick="VocabSync.signInGoogle()">دخول بـ Google</button>
+        </div>
+
+        <div class="card">
+          <h4>نسخة احتياطية بدون سحابة</h4>
+          <p class="muted" style="margin-bottom:10px;">تصدير تقدمك كملف JSON أوفلاين.</p>
+          <button class="secondary" onclick="VocabSync.exportJSON({ updatedAt: new Date().toISOString() })">تصدير JSON</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="supabase-config.js"></script>
+  <script src="audio.js"></script>
+  <script src="sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

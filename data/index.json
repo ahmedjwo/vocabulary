@@ -1,0 +1,14 @@
+﻿{
+  "appName": "vocabulary",
+  "totalWords": 12000,
+  "totalLessons": 600,
+  "levels": [
+    { "id": "a1", "label": "A1", "title": "مبتدئ", "lessons": 30, "words": 600, "file": "data/a1.json" },
+    { "id": "a2", "label": "A2", "title": "أساسي", "lessons": 60, "words": 1200, "file": "data/a2.json" },
+    { "id": "b1", "label": "B1", "title": "متوسط", "lessons": 90, "words": 1800, "file": "data/b1.json" },
+    { "id": "b2", "label": "B2", "title": "فوق المتوسط", "lessons": 120, "words": 2400, "file": "data/b2.json" },
+    { "id": "c1", "label": "C1", "title": "متقدم", "lessons": 150, "words": 3000, "file": "data/c1.json" },
+    { "id": "c2", "label": "C2", "title": "إتقان", "lessons": 150, "words": 3000, "file": "data/c2.json" }
+  ],
+  "packs": []
+}
