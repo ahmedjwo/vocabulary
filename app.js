@@ -1,30 +1,83 @@
 (function () {
   "use strict";
 
-  const STATE_KEY = "vocab_app_state_v3";
-  const LEVELS = [
-    { id: "A1", nameAr: "المبتدئ (A1)", nameEn: "Beginner (A1)" },
-    { id: "A2", nameAr: "الأساسي (A2)", nameEn: "Elementary (A2)" },
-    { id: "B1", nameAr: "المتوسط (B1)", nameEn: "Intermediate (B1)" },
-    { id: "B2", nameAr: "فوق المتوسط (B2)", nameEn: "Upper-Int (B2)" },
-    { id: "C1", nameAr: "المتقدم (C1)", nameEn: "Advanced (C1)" },
-    { id: "C2", nameAr: "الإتقان (C2)", nameEn: "Mastery (C2)" }
-  ];
+  const STORAGE_KEY = "vocab_app_state_v2";
+  const SESSION_KEY = "vocab_app_session_v2";
+  const SESSION_DURATION_MS = 60 * 60 * 1000;
+  const SESSION_WARN_MS = 5 * 60 * 1000;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
+  const DEFAULT_COLORS_DARK = { primary: "#FFFFFF", secondary: "#10B981" };
+  const DEFAULT_COLORS_LIGHT = { primary: "#111318", secondary: "#10B981" };
 
   const COLOR_PRESETS = [
-    { label: "أسود + أبيض", primary: "#ffffff", secondary: "#d4d4d4" },
-    { label: "أسود + أخضر", primary: "#ffffff", secondary: "#10b981" },
-    { label: "أسود + ذهبي", primary: "#ffffff", secondary: "#f59e0b" },
-    { label: "أزرق هادئ", primary: "#e5e7eb", secondary: "#3b82f6" }
+    { name: "Emerald", primary: "#FFFFFF", secondary: "#10B981" },
+    { name: "Ocean", primary: "#FFFFFF", secondary: "#3B82F6" },
+    { name: "Amber", primary: "#FFFFFF", secondary: "#F59E0B" },
+    { name: "Rose", primary: "#FFFFFF", secondary: "#F43F5E" },
+    { name: "Cyan", primary: "#FFFFFF", secondary: "#06B6D4" }
   ];
 
-  const CONFUSING_PAIRS = [
-    { pair: "affect / effect", noteAr: "affect فعل (يؤثر على) • effect اسم (تأثير / نتيجة).", ex: "The weather affects my mood. / The effect was clear." },
-    { pair: "accept / except", noteAr: "accept فعل (يقبل) • except حرف (ما عدا).", ex: "I accept your offer. / Everyone came except Ali." },
-    { pair: "lose / loose", noteAr: "lose فعل (يخسر / يضيع) • loose صفة (فضفاض).", ex: "Do not lose your keys. / This shirt is loose." },
-    { pair: "borrow / lend", noteAr: "borrow (يستعير) • lend (يُقرض).", ex: "Can I borrow your pen? / I will lend you my book." },
-    { pair: "remember / remind", noteAr: "remember (يتذكر بنفسه) • remind (يُذكّر غيره).", ex: "I remember that day. / Please remind me later." },
-    { pair: "hear / listen", noteAr: "hear (يسمع بدون تركيز) • listen (يستمع بانتباه).", ex: "I hear a noise. / Listen to the teacher." }
+  const CONFUSING_WORDS = [
+    {
+      pair: "affect / effect",
+      ar: "يؤثر على (فعل) / أثر أو نتيجة (اسم)",
+      ex1: "Lack of sleep can affect your focus.",
+      ex2: "The medicine had a quick effect."
+    },
+    {
+      pair: "accept / except",
+      ar: "يقبل / ما عدا أو باستثناء",
+      ex1: "She decided to accept the job offer.",
+      ex2: "Everyone came except Ali."
+    },
+    {
+      pair: "advice / advise",
+      ar: "نصيحة (اسم) / ينصح (فعل)",
+      ex1: "Thank you for your good advice.",
+      ex2: "I advise you to start early."
+    },
+    {
+      pair: "lose / loose",
+      ar: "يخسر أو يفقد / فضفاض أو غير محكم",
+      ex1: "Try not to lose your keys.",
+      ex2: "This jacket is a bit loose."
+    },
+    {
+      pair: "principal / principle",
+      ar: "مدير مدرسة أو رئيسي / مبدأ أو قاعدة",
+      ex1: "The school principal gave a speech.",
+      ex2: "Honesty is an important principle."
+    },
+    {
+      pair: "their / there / they're",
+      ar: "لهم (ملكية) / هناك (مكان) / هم يكونون",
+      ex1: "Their car is parked over there.",
+      ex2: "They're ready to start now."
+    },
+    {
+      pair: "its / it's",
+      ar: "له أو لها لغير العاقل (ملكية) / إنه يكون",
+      ex1: "The dog wagged its tail.",
+      ex2: "It's going to rain today."
+    },
+    {
+      pair: "complement / compliment",
+      ar: "يكمّل أو يتمّم / مجاملة أو مديح",
+      ex1: "The colors complement each other well.",
+      ex2: "He gave her a kind compliment."
+    },
+    {
+      pair: "weather / whether",
+      ar: "الطقس / سواء أو ما إذا",
+      ex1: "The weather is sunny today.",
+      ex2: "I am unsure whether to go."
+    },
+    {
+      pair: "stationary / stationery",
+      ar: "ثابت أو ساكن / أدوات مكتبية وقرطاسية",
+      ex1: "The car remained stationary.",
+      ex2: "I bought pens from the stationery shop."
+    }
   ];
 
   const I18N = {
@@ -41,19 +94,20 @@
       googleBtn: "المتابعة عبر Google",
       magicLabel: "الرابط السحري (Magic Link)",
       sendLink: "إرسال",
-      account: "الحساب",
       sessionWarn: "ستنتهي جلستك خلال أقل من 5 دقائق.",
       extendSession: "تمديد الجلسة ساعة إضافية",
       exitFocus: "إنهاء التركيز",
+      account: "الحساب",
       dailyGoalTitle: "الهدف اليومي",
       streakTitle: "السلسلة اليومية",
       daysUnit: "يوم",
-      xpTitle: "نقاط الخبرة (XP)",
+      levelProgressTitle: "المستوى والتقدم",
       wotdTitle: "كلمة اليوم",
       speakExShort: "مثال",
       continueTitle: "إكمال التعلّم",
-      continueEmpty: "ابدأ رحلتك باختيار مستوى من الأسفل.",
       continueAction: "كمّل من آخر درس",
+      quickAccessTitle: "المراجعة والمجموعات",
+      quickAccessSub: "ادخل مباشرة لمحفوظاتك، سجل الأخطاء، أو كلماتك المخصصة.",
       srsQueue: "مراجعة (SRS)",
       quickMinute: "دقيقة واحدة (3)",
       bookmarksBtn: "المحفوظات",
@@ -64,35 +118,110 @@
       practiceNow: "درّبني عليها",
       searchTitle: "بحث فوري شامل",
       clear: "مسح",
+      searchPlaceholder: "ابحث عن أي كلمة بالإنجليزية أو العربية أو وسم #...",
+      quizFilterAll: "كل الكلمات",
+      quizFilterHard: "الصعبة / غير المدروسة",
+      dailyQuizBtn: "اختبار سريع",
+      reverseQuizBtn: "عربي - إنجليزي",
+      audioQuizBtn: "استماع فقط",
+      fillQuizBtn: "إكمال الفراغ",
+      matchGameBtn: "المطابقة (30ث)",
+      spellGameBtn: "إملاء صوتي",
+      speedRoundBtn: "تحدي السرعة (5ث)",
       levelsTitle: "المستويات (A1 - C2)",
       weeklyTitle: "ملخص آخر 7 أيام",
       heatmapTitle: "خريطة النشاط (30 يوم)",
       accuracyTitle: "دقة الاختبارات وأكثر الكلمات خطأ",
       backHome: "الرئيسية",
-      backLessons: "الدروس",
-      wordsTab: "الكلمات",
-      flashcardsTab: "بطاقات سريعة",
-      listenTab: "الاستماع التلقائي",
-      practiceTab: "اختبار وألعاب",
-      focusMode: "وضع التركيز",
-      resetLesson: "تصفير الدرس",
-      markLessonDone: "إتمام الدرس",
-      peekMode: "إخفاء المعاني",
       compactView: "عرض مضغوط",
       shuffle: "خلط",
       autoListen: "استماع تلقائي",
+      flashcardsTab: "بطاقات سريعة",
       printPdf: "طباعة / PDF",
+      clearMistakes: "مسح السجل",
+      customWordsTitle: "كلماتي المخصصة",
+      cwEn: "الكلمة بالإنجليزية *",
+      cwAr: "المعنى بالعربية *",
+      cwPos: "نوع الكلمة",
+      cwTag: "وسم اختياري",
+      cwPhonetic: "النطق الصوتي",
+      cwExample: "جملة مثال (EN)",
+      cwExampleAr: "ترجمة المثال (AR)",
+      cwAdd: "إضافة الكلمة",
+      confusingTitle: "الكلمات المتشابهة (Confusing Words)",
+      backLessons: "الدروس",
+      focusMode: "وضع التركيز",
+      resetLesson: "تصفير الدرس",
+      markLessonDone: "إتمام الدرس",
+      wordsTab: "الكلمات",
+      listenTab: "الاستماع التلقائي",
+      practiceTab: "اختبار وألعاب",
+      filterAll: "الكل",
+      filterUnlearned: "لم أدرسها",
+      filterBookmarked: "محفوظة",
+      filterReview: "للمراجعة",
+      filterWordsPh: "تصفية كلمات الدرس...",
+      peekMode: "إخفاء المعاني",
+      startListen: "استماع الكل",
+      autoSpeakCard: "نطق تلقائي",
+      tapToFlip: "اضغط أو Enter لقلب البطاقة",
+      flipBtn: "اقلب",
+      kbHint: "اختصارات: Space نطق | Enter قلب | الأسهم تنقل",
       playBtn: "تشغيل",
       pauseBtn: "إيقاف مؤقت",
       stopBtn: "إيقاف",
+      showMeaningListen: "إظهار المعنى أثناء الاستماع",
+      onlyUnlearnedListen: "الصعبة / غير المدروسة فقط",
+      speechRate: "سرعة النطق",
+      pauseInterval: "الفاصل بين الكلمات",
+      volumeLabel: "مستوى الصوت",
+      repeatLabel: "تكرار الكلمة",
+      smartSeq: "نمط القراءة",
+      sleepTimer: "مؤقت الإغلاق",
+      accentLabel: "اللهجة",
+      quiz5: "اختبار (5)",
+      quiz10: "اختبار (10)",
       navHome: "الرئيسية",
       navLessons: "الدروس",
       navSaved: "المحفوظات",
-      navAudio: "الصوت"
+      navAudio: "الصوت",
+      audioHubTitle: "مركز التحكم بالصوت والاستماع",
+      voiceLabel: "الصوت المعتمد",
+      pitchLabel: "نبرة الصوت",
+      autoplayCardLabel: "تشغيل الصوت تلقائياً عند فتح البطاقة",
+      testVoice: "تجربة الصوت",
+      resetVoice: "إعادة الضبط",
+      settingsTitle: "التخصيص والألوان والأداء",
+      perfLabel: "الوضع الخفيف (Lite Mode)",
+      fontSizeLabel: "حجم الخط",
+      colorsTitle: "تخصيص الألوان (RGB و Hex)",
+      resetColors: "افتراضي",
+      primaryColor: "اللون الأساسي",
+      secondaryColor: "اللون الثانوي",
+      cardVisTitle: "عناصر البطاقة الظاهرة",
+      reminderLabel: "تذكير يومي في المتصفح (أثناء فتح التطبيق)",
+      saveBtn: "حفظ",
+      activityLogBtn: "سجل النشاط",
+      shareTitle: "بطاقة مشاركة الإنجاز",
+      downloadCard: "تحميل PNG",
+      shareCardBtn: "مشاركة",
+      syncTitle: "الحساب والمزامنة",
+      extendBtn: "تمديد ساعة",
+      profileTitle: "تخصيص الاسم والرمز (للبطاقة)",
+      signedInAs: "مسجل الدخول بالحساب:",
+      signOut: "تسجيل الخروج",
+      syncCodeTitle: "رمز المزامنة الخاص (Sync Code)",
+      checkBtn: "فحص",
+      saveRestoreBtn: "حفظ / استعادة",
+      backupTitle: "النسخ الاحتياطي والتصدير",
+      exportBtn: "تصدير JSON",
+      importBtn: "استيراد JSON",
+      cmdTitle: "لوحة الأوامر والبحث السريع (Ctrl+K)",
+      activityLogTitle: "سجل النشاط المحلي"
     },
     en: {
       authWelcome: "Sign In",
-      gateSub: "Sign in to sync your progress, or continue offline as a guest. Sessions expire after 1 hour.",
+      gateSub: "Sign in to sync progress, or continue offline as guest. Sessions expire after 1 hour.",
       signIn: "Sign In",
       signUp: "Sign Up",
       userOrEmail: "Username or Email",
@@ -103,54 +232,130 @@
       googleBtn: "Continue with Google",
       magicLabel: "Magic Link",
       sendLink: "Send",
-      account: "Account",
-      sessionWarn: "Your session will expire in less than 5 minutes.",
+      sessionWarn: "Your session expires in under 5 minutes.",
       extendSession: "Extend 1 hour",
       exitFocus: "Exit Focus",
+      account: "Account",
       dailyGoalTitle: "Daily Goal",
       streakTitle: "Daily Streak",
       daysUnit: "days",
-      xpTitle: "XP Points",
+      levelProgressTitle: "Level & Progress",
       wotdTitle: "Word of the Day",
       speakExShort: "Example",
-      continueTitle: "Continue Learning",
-      continueEmpty: "Start your journey by selecting a level below.",
-      continueAction: "Resume Last Lesson",
+      continueTitle: "Resume Learning",
+      continueAction: "Resume last lesson",
+      quickAccessTitle: "Review & Collections",
+      quickAccessSub: "Jump straight to bookmarks, mistakes log, or custom words.",
       srsQueue: "Review (SRS)",
-      quickMinute: "Quick Minute (3)",
+      quickMinute: "1 Minute (3)",
       bookmarksBtn: "Bookmarks",
-      mistakesBtn: "Mistakes Bank",
-      confusingBtn: "Confusing Words",
+      mistakesBtn: "Mistakes",
+      confusingBtn: "Confusing",
       customWordsBtn: "My Words",
-      dailyFiveTitle: "Daily 5 Words",
-      practiceNow: "Practice",
-      searchTitle: "Instant Global Search",
+      dailyFiveTitle: "Today's Quick 5",
+      practiceNow: "Practice now",
+      searchTitle: "Instant Search",
       clear: "Clear",
+      searchPlaceholder: "Search English, Arabic, or #tag...",
+      quizFilterAll: "All Words",
+      quizFilterHard: "Hard / Unlearned",
+      dailyQuizBtn: "Quick Quiz",
+      reverseQuizBtn: "Arabic - English",
+      audioQuizBtn: "Audio Only",
+      fillQuizBtn: "Fill Blank",
+      matchGameBtn: "Match (30s)",
+      spellGameBtn: "Dictation",
+      speedRoundBtn: "Speed (5s)",
       levelsTitle: "Levels (A1 - C2)",
       weeklyTitle: "Last 7 Days",
-      heatmapTitle: "Activity Heatmap (30 days)",
+      heatmapTitle: "Activity Heatmap (30d)",
       accuracyTitle: "Quiz Accuracy & Top Mistakes",
       backHome: "Home",
-      backLessons: "Lessons",
-      wordsTab: "Words",
+      compactView: "Compact",
+      shuffle: "Shuffle",
+      autoListen: "Auto Listen",
       flashcardsTab: "Flashcards",
-      listenTab: "Auto-Listen",
-      practiceTab: "Practice & Games",
+      printPdf: "Print / PDF",
+      clearMistakes: "Clear Log",
+      customWordsTitle: "My Custom Words",
+      cwEn: "English Word *",
+      cwAr: "Arabic Meaning *",
+      cwPos: "Part of Speech",
+      cwTag: "Optional Tag",
+      cwPhonetic: "Phonetic",
+      cwExample: "Example (EN)",
+      cwExampleAr: "Example (AR)",
+      cwAdd: "Add Word",
+      confusingTitle: "Confusing Words",
+      backLessons: "Lessons",
       focusMode: "Focus Mode",
       resetLesson: "Reset Lesson",
       markLessonDone: "Complete Lesson",
-      peekMode: "Peek Mode",
-      compactView: "Compact View",
-      shuffle: "Shuffle",
-      autoListen: "Auto-Listen",
-      printPdf: "Print / PDF",
+      wordsTab: "Words",
+      listenTab: "Auto Listen",
+      practiceTab: "Quiz & Games",
+      filterAll: "All",
+      filterUnlearned: "Unlearned",
+      filterBookmarked: "Saved",
+      filterReview: "Due Review",
+      filterWordsPh: "Filter lesson words...",
+      peekMode: "Hide Meanings",
+      startListen: "Listen All",
+      autoSpeakCard: "Auto speak",
+      tapToFlip: "Click or press Enter to flip",
+      flipBtn: "Flip",
+      kbHint: "Shortcuts: Space speak | Enter flip | Arrows navigate",
       playBtn: "Play",
       pauseBtn: "Pause",
       stopBtn: "Stop",
+      showMeaningListen: "Show meaning while listening",
+      onlyUnlearnedListen: "Hard / unlearned only",
+      speechRate: "Speech Rate",
+      pauseInterval: "Interval",
+      volumeLabel: "Volume",
+      repeatLabel: "Repeat",
+      smartSeq: "Sequence",
+      sleepTimer: "Sleep Timer",
+      accentLabel: "Accent",
+      quiz5: "Quiz (5)",
+      quiz10: "Quiz (10)",
       navHome: "Home",
       navLessons: "Lessons",
       navSaved: "Saved",
-      navAudio: "Audio"
+      navAudio: "Audio",
+      audioHubTitle: "Audio & Listening Hub",
+      voiceLabel: "Voice",
+      pitchLabel: "Pitch",
+      autoplayCardLabel: "Auto-speak when opening card",
+      testVoice: "Test Voice",
+      resetVoice: "Reset",
+      settingsTitle: "Settings, Colors & Performance",
+      perfLabel: "Lite Mode",
+      fontSizeLabel: "Font Size",
+      colorsTitle: "Custom Colors (RGB & Hex)",
+      resetColors: "Default",
+      primaryColor: "Primary Color",
+      secondaryColor: "Secondary Color",
+      cardVisTitle: "Visible Card Fields",
+      reminderLabel: "Daily browser reminder (while app is open)",
+      saveBtn: "Save",
+      activityLogBtn: "Activity Log",
+      shareTitle: "Achievement Share Card",
+      downloadCard: "Download PNG",
+      shareCardBtn: "Share",
+      syncTitle: "Account & Sync",
+      extendBtn: "Extend 1h",
+      profileTitle: "Display Name & Avatar",
+      signedInAs: "Signed in as:",
+      signOut: "Sign Out",
+      syncCodeTitle: "Private Sync Code",
+      checkBtn: "Check",
+      saveRestoreBtn: "Save / Restore",
+      backupTitle: "Backup & Export",
+      exportBtn: "Export JSON",
+      importBtn: "Import JSON",
+      cmdTitle: "Command Palette (Ctrl+K)",
+      activityLogTitle: "Local Activity Log"
     }
   };
 
@@ -158,98 +363,190 @@
     return {
       lang: "ar",
       theme: "dark",
-      perfMode: "balanced",
+      perf: "balanced",
       fontSize: "md",
       dailyGoal: 20,
-      primaryColor: "#ffffff",
-      secondaryColor: "#10b981",
-      vis: { phonetic: true, example: true, exampleAr: true, pos: true, root: true, mnemonic: true },
-      profile: { name: "", avatar: "U" },
-      reminder: { enabled: false, time: "20:00", lastDate: "" },
-      learned: {},
+      colors: { primary: "#FFFFFF", secondary: "#10B981" },
+      colorsCustom: false,
+      profile: { displayName: "Learner", avatarLetter: "U" },
+      audio: {
+        accent: "ALL",
+        voiceURI: "",
+        rate: 1.0,
+        interval: 2.0,
+        pitch: 1.0,
+        volume: 1.0,
+        repeat: 1,
+        seq: "word",
+        sleep: 0,
+        autoplay: true,
+        showMeaning: true,
+        onlyUnlearned: false
+      },
+      vis: {
+        phonetic: true,
+        example: true,
+        exampleAr: true,
+        pos: true,
+        root: true,
+        mnemonic: true
+      },
+      reminder: { enabled: false, time: "20:00", lastSentDate: "" },
       ratings: {},
-      bookmarks: {},
-      notes: {},
-      mnemonics: {},
-      tags: {},
       srs: {},
+      bookmarks: {},
       mistakes: {},
       completedLessons: {},
-      lessonScroll: {},
-      customWords: [],
       dailyLog: {},
-      xp: 0,
+      dailyFiveDate: "",
+      dailyFiveIds: [],
+      wotdDate: "",
+      wotdId: "",
+      lastLesson: null,
       quizStats: { correct: 0, total: 0 },
-      lastLesson: null
+      streak: { count: 0, lastDate: "" },
+      customWords: [],
+      activityLog: [],
+      syncCode: ""
     };
   }
 
-  let state = loadState();
-  let catalog = { levels: {} };
-  let allWordsFlat = [];
-  let currentLevel = null;
-  let currentLesson = null;
-  let currentLessonWords = [];
-  let collectionMode = "bookmarks";
-  let collectionWords = [];
-  let fcWords = [];
-  let fcIndex = 0;
-  let activeWordFilter = "all";
-  let activeTagFilter = "";
-  let compactMode = false;
-  let peekMode = false;
-  let authMode = "login";
-  let currentUser = null;
-  let wotd = null;
-  let sessionTimerId = null;
-  let studyTimerId = null;
-  let studySeconds = 0;
-  let studyTimerRunning = false;
-  let matchTimerId = null;
-  let speedTimerId = null;
-
-  const $ = (id) => document.getElementById(id);
-
   function loadState() {
     try {
-      const raw = localStorage.getItem(STATE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       const base = defaultState();
-      return Object.assign({}, base, parsed, {
-        vis: Object.assign({}, base.vis, parsed.vis || {}),
-        profile: Object.assign({}, base.profile, parsed.profile || {}),
-        reminder: Object.assign({}, base.reminder, parsed.reminder || {}),
-        quizStats: Object.assign({}, base.quizStats, parsed.quizStats || {})
-      });
-    } catch (_) {
+      return {
+        ...base,
+        ...parsed,
+        colors: { ...base.colors, ...(parsed.colors || {}) },
+        profile: { ...base.profile, ...(parsed.profile || {}) },
+        audio: { ...base.audio, ...(parsed.audio || {}) },
+        vis: { ...base.vis, ...(parsed.vis || {}) },
+        reminder: { ...base.reminder, ...(parsed.reminder || {}) },
+        quizStats: { ...base.quizStats, ...(parsed.quizStats || {}) },
+        streak: { ...base.streak, ...(parsed.streak || {}) },
+        customWords: Array.isArray(parsed.customWords) ? parsed.customWords : [],
+        activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
+        dailyFiveIds: Array.isArray(parsed.dailyFiveIds) ? parsed.dailyFiveIds : []
+      };
+    } catch {
       return defaultState();
     }
   }
 
+  let state = loadState();
+  let session = loadSession();
+  let catalog = { appName: "vocabulary", totalWords: 0, totalLessons: 0, levels: [], packs: [] };
+  let loadedLevels = {};
+  let loadErrorMsg = "";
+  let allWordsFlat = [];
+  let wordMap = {};
+  let voicesList = [];
+
+  let currentView = "home";
+  let currentLevelId = null;
+  let currentLessonId = null;
+  let currentLessonWords = [];
+  let currentWordFilter = "all";
+  let currentTagFilter = "";
+  let isPeekMode = false;
+  let isCompactMode = false;
+  let currentCollectionType = null;
+  let currentCollectionWords = [];
+  let currentCollectionCompact = false;
+  let currentCollectionTag = "";
+
+  let fcDeck = [];
+  let fcIndex = 0;
+  let fcFlipped = false;
+
+  let listenDeck = [];
+  let listenIndex = 0;
+  let listenPlaying = false;
+  let listenPaused = false;
+  let listenTimerId = null;
+  let listenSleepEnd = 0;
+  let listenSleepTickId = null;
+  let listenRunToken = 0;
+
+  let studyTimerSec = 0;
+  let studyTimerRunning = false;
+  let studyTimerPomodoro = false;
+  let studyTimerId = null;
+
+  let activeGameTimerId = null;
+  let activeGameIntervalId = null;
+  let authMode = "login";
+  let sessionCheckId = null;
+  let reminderCheckId = null;
+
   function saveState() {
     try {
-      localStorage.setItem(STATE_KEY, JSON.stringify(state));
-    } catch (_) {}
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Storage quota fallback silently skipped
+    }
   }
 
-  function todayKey() {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + day;
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.expiresAt || parsed.expiresAt <= Date.now()) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
   }
 
-  function addDailyActivity(amount) {
-    const k = todayKey();
-    state.dailyLog[k] = (Number(state.dailyLog[k]) || 0) + (Number(amount) || 1);
-    saveState();
+  function saveSession(sess) {
+    session = sess;
+    if (!sess) {
+      localStorage.removeItem(SESSION_KEY);
+    } else {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+    }
   }
 
-  function addXp(amount) {
-    state.xp = (Number(state.xp) || 0) + (Number(amount) || 0);
-    saveState();
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = String(v);
+        else if (k === "style" && typeof v === "string") node.setAttribute("style", v);
+        else if (k === "hidden") node.hidden = Boolean(v);
+        else if (k === "disabled") node.disabled = Boolean(v);
+        else if (k.startsWith("on") && typeof v === "function") {
+          node.addEventListener(k.slice(2).toLowerCase(), v);
+        } else {
+          node.setAttribute(k, String(v));
+        }
+      }
+    }
+    if (children !== undefined && children !== null) {
+      const arr = Array.isArray(children) ? children : [children];
+      for (const child of arr) {
+        if (child === null || child === undefined || child === false) continue;
+        if (typeof child === "string" || typeof child === "number") {
+          node.appendChild(document.createTextNode(String(child)));
+        } else {
+          node.appendChild(child);
+        }
+      }
+    }
+    return node;
   }
 
   function svgEl(paths, size) {
@@ -266,474 +563,891 @@
       s.style.width = size + "px";
       s.style.height = size + "px";
     }
-    paths.forEach((p) => {
-      const el = document.createElementNS(ns, p.tag || "path");
-      Object.keys(p).forEach((k) => {
-        if (k !== "tag") el.setAttribute(k, p[k]);
-      });
-      s.appendChild(el);
-    });
+    for (const p of paths) {
+      const n = document.createElementNS(ns, p.tag);
+      for (const [k, v] of Object.entries(p.attrs)) n.setAttribute(k, String(v));
+      s.appendChild(n);
+    }
     return s;
   }
 
-  function iconSpeak() {
+  function iconSpeaker(filled) {
     return svgEl([
-      { tag: "polygon", points: "11 5 6 9 2 9 2 15 6 15 11 19 11 5" },
-      { d: "M15.54 8.46a5 5 0 0 1 0 7.07" }
+      { tag: "polygon", attrs: { points: "11 5 6 9 2 9 2 15 6 15 11 19 11 5", fill: filled ? "currentColor" : "none" } },
+      { tag: "path", attrs: { d: "M15.54 8.46a5 5 0 0 1 0 7.07" } }
     ], 16);
   }
+
   function iconStar(filled) {
-    const s = svgEl([{ tag: "polygon", points: "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" }], 16);
-    if (filled) s.setAttribute("fill", "currentColor");
-    return s;
-  }
-  function iconCopy() {
     return svgEl([
-      { tag: "rect", x: "9", y: "9", width: "13", height: "13", rx: "2" },
-      { d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" }
-    ], 15);
+      { tag: "polygon", attrs: { points: "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2", fill: filled ? "currentColor" : "none" } }
+    ], 16);
   }
+
   function iconSlow() {
     return svgEl([
-      { d: "M12 14l-3.5-3.5" },
-      { d: "M3.34 19a10 10 0 1 1 17.32 0" }
+      { tag: "path", attrs: { d: "M12 14l-3.5-3.5" } },
+      { tag: "path", attrs: { d: "M3.34 19a10 10 0 1 1 17.32 0" } }
     ], 15);
   }
+
   function iconTrash() {
     return svgEl([
-      { d: "M3 6h18" },
-      { d: "M8 6V4h8v2" },
-      { d: "M6 6l1 14h10l1-14" }
+      { tag: "polyline", attrs: { points: "3 6 5 6 21 6" } },
+      { tag: "path", attrs: { d: "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" } },
+      { tag: "path", attrs: { d: "M10 11v6M14 11v6" } }
     ], 15);
+  }
+
+  function todayStr(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function logActivity(text) {
+    const now = new Date();
+    const ts = todayStr(0) + " " + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    state.activityLog.unshift({ ts, text });
+    if (state.activityLog.length > 80) state.activityLog.length = 80;
+    saveState();
   }
 
   function showToast(msg, type) {
     const box = $("toastContainer");
     if (!box) return;
-    const t = document.createElement("div");
-    t.className = "toast is-" + (type || "info");
-    t.textContent = msg;
-    box.appendChild(t);
-    setTimeout(() => { t.remove(); }, 3400);
+    const node = el("div", { class: "toast" + (type ? " " + type : ""), text: msg });
+    box.appendChild(node);
+    setTimeout(() => {
+      node.remove();
+    }, 3200);
   }
 
-  function setStatus(id, msg, type) {
-    const el = $(id);
-    if (!el) return;
-    el.className = "status-msg" + (type ? " is-" + type : "");
-    el.textContent = msg || "";
+  function launchConfetti() {
+    if (state.perf === "lite") return;
+    const layer = $("confettiLayer");
+    if (!layer) return;
+    const palette = [state.colors.secondary, state.colors.primary, "#3b82f6", "#f59e0b"];
+    for (let i = 0; i < 24; i++) {
+      const piece = el("div", {
+        class: "confetti-piece",
+        style:
+          "left:" + Math.round(Math.random() * 100) + "%;" +
+          "background:" + palette[i % palette.length] + ";" +
+          "animation-delay:" + (Math.random() * 0.5).toFixed(2) + "s;"
+      });
+      layer.appendChild(piece);
+      setTimeout(() => piece.remove(), 2400);
+    }
+  }
+
+  function t(key) {
+    const pack = I18N[state.lang] || I18N.ar;
+    return pack[key] || I18N.ar[key] || key;
+  }
+
+  function applyI18n() {
+    const isAr = state.lang === "ar";
+    document.documentElement.lang = isAr ? "ar" : "en";
+    document.documentElement.dir = isAr ? "rtl" : "ltr";
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      const k = node.getAttribute("data-i18n");
+      if (k) node.textContent = t(k);
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach((node) => {
+      const k = node.getAttribute("data-i18n-ph");
+      if (k) node.setAttribute("placeholder", t(k));
+    });
+    const langBtn = $("langToggleBtn");
+    const authLangBtn = $("authLangBtn");
+    if (langBtn) langBtn.textContent = isAr ? "EN" : "AR";
+    if (authLangBtn) authLangBtn.textContent = isAr ? "EN" : "AR";
+  }
+
+  /* Colors Helpers */
+  function normalizeHex(val) {
+    if (!val) return null;
+    let s = String(val).trim().replace(/[^0-9a-fA-F]/g, "");
+    if (s.length === 3) s = s.split("").map((c) => c + c).join("");
+    if (s.length !== 6) return null;
+    return "#" + s.toUpperCase();
   }
 
   function hexToRgb(hex) {
-    const h = String(hex || "").trim().replace("#", "");
-    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    const h = normalizeHex(hex);
+    if (!h) return { r: 255, g: 255, b: 255 };
     return {
-      r: parseInt(h.slice(0, 2), 16),
-      g: parseInt(h.slice(2, 4), 16),
-      b: parseInt(h.slice(4, 6), 16)
+      r: parseInt(h.slice(1, 3), 16),
+      g: parseInt(h.slice(3, 5), 16),
+      b: parseInt(h.slice(5, 7), 16)
     };
   }
 
   function rgbToHex(r, g, b) {
-    const c = (n) => Math.max(0, Math.min(255, Math.round(Number(n) || 0))).toString(16).padStart(2, "0");
-    return "#" + c(r) + c(g) + c(b);
+    const clamp = (n) => Math.max(0, Math.min(255, parseInt(n, 10) || 0));
+    return (
+      "#" +
+      clamp(r).toString(16).padStart(2, "0") +
+      clamp(g).toString(16).padStart(2, "0") +
+      clamp(b).toString(16).padStart(2, "0")
+    ).toUpperCase();
   }
 
   function contrastFg(hex) {
-    const rgb = hexToRgb(hex);
-    if (!rgb) return "#000000";
-    const lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
-    return lum > 0.55 ? "#000000" : "#ffffff";
+    const { r, g, b } = hexToRgb(hex);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? "#09090B" : "#FFFFFF";
   }
 
-  function applyColors() {
-    const root = document.documentElement;
-    const p = hexToRgb(state.primaryColor) ? state.primaryColor : "#ffffff";
-    const s = hexToRgb(state.secondaryColor) ? state.secondaryColor : "#10b981";
-    const pr = hexToRgb(p);
-    const sr = hexToRgb(s);
-    root.style.setProperty("--primary", p);
-    root.style.setProperty("--primary-fg", contrastFg(p));
-    root.style.setProperty("--primary-soft", "rgba(" + pr.r + "," + pr.g + "," + pr.b + ",0.14)");
-    root.style.setProperty("--secondary", s);
-    root.style.setProperty("--secondary-fg", contrastFg(s));
-    root.style.setProperty("--secondary-soft", "rgba(" + sr.r + "," + sr.g + "," + sr.b + ",0.15)");
-    syncColorInputs("primary", p);
-    syncColorInputs("secondary", s);
-  }
-
-  function syncColorInputs(prefix, hex) {
-    const rgb = hexToRgb(hex);
-    if (!rgb) return;
-    const sw = $(prefix + "Swatch");
-    const pk = $(prefix + "Picker");
-    const hx = $(prefix + "HexInput");
-    const rEl = $(prefix + "RInput");
-    const gEl = $(prefix + "GInput");
-    const bEl = $(prefix + "BInput");
-    if (sw) sw.style.background = hex;
-    if (pk) pk.value = hex;
-    if (hx && document.activeElement !== hx) hx.value = hex.toUpperCase();
-    if (rEl && document.activeElement !== rEl) rEl.value = rgb.r;
-    if (gEl && document.activeElement !== gEl) gEl.value = rgb.g;
-    if (bEl && document.activeElement !== bEl) bEl.value = rgb.b;
-  }
-
-  function applyThemeAndPrefs() {
-    const root = document.documentElement;
-    root.setAttribute("data-theme", state.theme);
-    root.setAttribute("data-perf", state.perfMode);
-    root.setAttribute("lang", state.lang);
-    root.setAttribute("dir", state.lang === "ar" ? "rtl" : "ltr");
+  function applyThemeAndColors() {
+    document.documentElement.setAttribute("data-theme", state.theme);
+    document.documentElement.setAttribute("data-perf", state.perf);
     document.body.classList.remove("font-sm", "font-md", "font-lg");
     document.body.classList.add("font-" + (state.fontSize || "md"));
 
-    const sun = $("themeIconSun");
-    const moon = $("themeIconMoon");
-    const aSun = $("authThemeIconSun");
-    const aMoon = $("authThemeIconMoon");
-    const isLight = state.theme === "light";
-    if (sun) sun.hidden = isLight;
-    if (moon) moon.hidden = !isLight;
-    if (aSun) aSun.hidden = isLight;
-    if (aMoon) aMoon.hidden = !isLight;
+    const isDark = state.theme === "dark";
+    ["themeIconSun", "authThemeIconSun"].forEach((id) => { if ($(id)) $(id).hidden = !isDark; });
+    ["themeIconMoon", "authThemeIconMoon"].forEach((id) => { if ($(id)) $(id).hidden = isDark; });
 
-    const lb = $("langToggleBtn");
-    const alb = $("authLangBtn");
-    if (lb) lb.textContent = state.lang === "ar" ? "EN" : "ع";
-    if (alb) alb.textContent = state.lang === "ar" ? "EN" : "ع";
+    const defaults = isDark ? DEFAULT_COLORS_DARK : DEFAULT_COLORS_LIGHT;
+    const pHex = normalizeHex(state.colorsCustom ? state.colors.primary : defaults.primary) || defaults.primary;
+    const sHex = normalizeHex(state.colorsCustom ? state.colors.secondary : defaults.secondary) || defaults.secondary;
+    const pRgb = hexToRgb(pHex);
+    const sRgb = hexToRgb(sHex);
 
-    const dict = I18N[state.lang] || I18N.ar;
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const key = el.getAttribute("data-i18n");
-      if (dict[key]) el.textContent = dict[key];
-    });
+    const root = document.documentElement.style;
+    root.setProperty("--primary", pHex);
+    root.setProperty("--primary-rgb", pRgb.r + ", " + pRgb.g + ", " + pRgb.b);
+    root.setProperty("--primary-fg", contrastFg(pHex));
+    root.setProperty("--secondary", sHex);
+    root.setProperty("--secondary-rgb", sRgb.r + ", " + sRgb.g + ", " + sRgb.b);
+    root.setProperty("--secondary-fg", contrastFg(sHex));
 
-    const av = (state.profile.avatar || (state.profile.name ? state.profile.name.slice(0, 1) : "U")).toUpperCase();
-    if ($("headerAvatarText")) $("headerAvatarText").textContent = av;
-
-    applyColors();
-    if ($("perfModeSelect")) $("perfModeSelect").value = state.perfMode;
-    if ($("dailyGoalSelect")) $("dailyGoalSelect").value = String(state.dailyGoal);
-    if ($("fontSizeSelect")) $("fontSizeSelect").value = state.fontSize;
-    if ($("visPhoneticCheck")) $("visPhoneticCheck").checked = !!state.vis.phonetic;
-    if ($("visExampleCheck")) $("visExampleCheck").checked = !!state.vis.example;
-    if ($("visExampleArCheck")) $("visExampleArCheck").checked = !!state.vis.exampleAr;
-    if ($("visPosCheck")) $("visPosCheck").checked = !!state.vis.pos;
-    if ($("visRootCheck")) $("visRootCheck").checked = !!state.vis.root;
-    if ($("visMnemonicCheck")) $("visMnemonicCheck").checked = !!state.vis.mnemonic;
+    syncColorInputsUI("primary", pHex);
+    syncColorInputsUI("secondary", sHex);
   }
 
-  function showAuthPage(show) {
-    const authView = $("authView");
-    const appShell = $("appShell");
-    if (show) {
-      if (authView) authView.hidden = false;
-      if (appShell) appShell.hidden = true;
-      document.body.classList.add("auth-active");
-    } else {
-      if (authView) authView.hidden = true;
-      if (appShell) appShell.hidden = false;
-      document.body.classList.remove("auth-active");
-    }
+  function syncColorInputsUI(prefix, hex) {
+    const rgb = hexToRgb(hex);
+    if ($(prefix + "Swatch")) $(prefix + "Swatch").style.background = hex;
+    if ($(prefix + "Picker")) $(prefix + "Picker").value = hex;
+    if ($(prefix + "HexInput")) $(prefix + "HexInput").value = hex;
+    if ($(prefix + "RInput")) $(prefix + "RInput").value = String(rgb.r);
+    if ($(prefix + "GInput")) $(prefix + "GInput").value = String(rgb.g);
+    if ($(prefix + "BInput")) $(prefix + "BInput").value = String(rgb.b);
   }
 
-  function showSection(name) {
-    ["homeView", "levelView", "collectionView", "customWordsView", "confusingView", "lessonView"].forEach((id) => {
-      const el = $(id);
-      if (el) el.hidden = id !== name;
-    });
-    document.querySelectorAll("#bottomNav button").forEach((b) => {
-      const nav = b.getAttribute("data-nav");
-      b.classList.toggle("is-active",
-        (name === "homeView" && nav === "home") ||
-        ((name === "levelView" || name === "lessonView") && nav === "levels") ||
-        (name === "collectionView" && nav === "bookmarks")
-      );
-    });
-    if (name === "homeView") renderHome();
-    window.scrollTo({ top: 0, behavior: state.perfMode === "lite" ? "auto" : "smooth" });
+  function setCustomColor(kind, hex) {
+    const norm = normalizeHex(hex);
+    if (!norm) return;
+    state.colorsCustom = true;
+    state.colors[kind] = norm;
+    saveState();
+    applyThemeAndColors();
+    renderShareCard();
   }
 
-  function startSessionWatcher() {
-    if (sessionTimerId) clearInterval(sessionTimerId);
-    sessionTimerId = setInterval(async () => {
-      if (!currentUser && !window.VocabSync.isGuestMode()) return;
-      const info = window.VocabSync.getSessionInfo();
-      const banner = $("sessionWarningBanner");
-      const leftEl = $("sessionLeftText");
-      const extBtn = $("syncExtendSessionBtn");
-      if (info.expired) {
-        if (banner) banner.hidden = true;
-        await window.VocabSync.signOut("timeout_1h");
-        currentUser = null;
-        showAuthPage(true);
-        showToast("انتهت الجلسة بعد مرور ساعة. سجّل دخولك مجدداً.", "warning");
-        return;
-      }
-      if (banner) banner.hidden = !info.warning;
-      if (leftEl && extBtn) {
-        const mins = Math.max(1, Math.ceil(info.remainingMs / 60000));
-        leftEl.hidden = false;
-        leftEl.textContent = mins + " د متبقية";
-        extBtn.hidden = false;
-      }
-    }, 15000);
-  }
-
-  function wordIdOf(w, fallbackIdx) {
-    if (w && w.id) return String(w.id);
-    return String((w && w.level) || "CW") + "_" + String((w && w.lesson) || "0") + "_" + String((w && w.en) || fallbackIdx);
+  /* Data Normalization & Loading */
+  function slugify(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 32) || "w";
   }
 
   function normalizeWord(raw, levelId, lessonId, idx) {
-    const w = raw || {};
-    const en = w.en || w.word || w.term || "";
-    const ar = w.ar || w.meaning || w.translation || "";
-    const phonetic = w.phonetic || w.ipa || "";
-    const example = w.example || w.ex || "";
-    const exampleAr = w.exampleAr || w.example_ar || w.exAr || "";
-    const pos = w.pos || w.type || "";
-    const root = w.root || w.roots || "";
-    const obj = { en, ar, phonetic, example, exampleAr, pos, root, level: levelId, lesson: lessonId };
-    obj.id = wordIdOf(obj, idx);
-    return obj;
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      return {
+        id: levelId + "_" + lessonId + "_" + idx + "_" + slugify(raw),
+        en: raw.trim(),
+        ar: "",
+        phonetic: "",
+        pos: "",
+        example: "",
+        exampleAr: "",
+        root: "",
+        mnemonic: "",
+        tags: [],
+        levelId,
+        lessonId
+      };
+    }
+    const en = String(raw.en || raw.word || raw.term || raw.english || raw.text || "").trim();
+    if (!en) return null;
+    const ar = String(raw.ar || raw.meaning || raw.translation || raw.arabic || raw.def || "").trim();
+    const tagsRaw = raw.tags || raw.tag || [];
+    const tags = Array.isArray(tagsRaw)
+      ? tagsRaw.map((x) => String(x).trim()).filter(Boolean)
+      : String(tagsRaw).split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+    return {
+      id: raw.id ? String(raw.id) : (levelId + "_" + lessonId + "_" + idx + "_" + slugify(en)),
+      en,
+      ar,
+      phonetic: String(raw.phonetic || raw.ipa || raw.pronunciation || "").trim(),
+      pos: String(raw.pos || raw.partOfSpeech || raw.type || "").trim(),
+      example: String(raw.example || raw.ex || raw.sentence || "").trim(),
+      exampleAr: String(raw.exampleAr || raw.example_ar || raw.exAr || raw.translationEx || "").trim(),
+      root: String(raw.root || raw.stem || raw.affix || "").trim(),
+      mnemonic: String(raw.mnemonic || raw.hint || raw.note || "").trim(),
+      tags,
+      levelId,
+      lessonId
+    };
   }
 
-  async function loadData() {
-    allWordsFlat = [];
-    try {
-      const res = await fetch("data/index.json");
-      if (!res.ok) throw new Error("fetch failed");
-      const data = await res.json();
-      catalog = data && typeof data === "object" ? data : { levels: {} };
-    } catch (_) {
-      catalog = { levels: {} };
-    }
-    Object.keys(catalog.levels || {}).forEach((lv) => {
-      const lessons = Array.isArray(catalog.levels[lv]) ? catalog.levels[lv] : [];
-      lessons.forEach((ls) => {
-        if (Array.isArray(ls.words)) {
-          ls.words.forEach((w, idx) => {
-            allWordsFlat.push(normalizeWord(w, lv, ls.id || ls.title, idx));
-          });
-        }
-      });
-    });
-    (state.customWords || []).forEach((w, idx) => {
-      allWordsFlat.push(normalizeWord(w, "MY", "custom", idx));
-    });
-  }
+  function parseLevelPayload(payload, levelMeta) {
+    const levelId = levelMeta.id;
+    const lessons = [];
 
-  function getLessonWordList(levelId, lesson) {
-    if (!lesson) return [];
-    if (Array.isArray(lesson.words)) {
-      return lesson.words.map((w, idx) => normalizeWord(w, levelId, lesson.id || lesson.title, idx));
-    }
-    return [];
-  }
-
-  function computeStreak() {
-    let streak = 0;
-    const d = new Date();
-    for (let i = 0; i < 365; i++) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      const k = y + "-" + m + "-" + day;
-      if ((Number(state.dailyLog[k]) || 0) > 0) {
-        streak += 1;
-      } else if (i > 0) {
-        break;
-      }
-      d.setDate(d.getDate() - 1);
-    }
-    return streak;
-  }
-
-  function renderHome() {
-    const tKey = todayKey();
-    const todayCount = Number(state.dailyLog[tKey]) || 0;
-    const goal = Number(state.dailyGoal) || 20;
-    const pct = Math.min(100, Math.round((todayCount / goal) * 100));
-    const circ = 163.36;
-    if ($("goalRingFg")) $("goalRingFg").style.strokeDashoffset = String(circ * (1 - pct / 100));
-    if ($("goalRingText")) $("goalRingText").textContent = pct + "%";
-    if ($("goalSubText")) $("goalSubText").textContent = todayCount + " / " + goal;
-
-    const remaining = Math.max(0, allWordsFlat.length - Object.keys(state.learned).length);
-    if ($("etaText")) {
-      $("etaText").textContent = remaining > 0 ? ("متبقي ~" + Math.ceil(remaining / goal) + " يوم") : "اكتملت الكلمات";
-    }
-
-    if ($("dailyStreakCount")) $("dailyStreakCount").textContent = String(computeStreak());
-    if ($("xpCount")) $("xpCount").textContent = String(state.xp || 0);
-
-    // Week compare
-    let thisW = 0, lastW = 0;
-    const now = new Date();
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
-      const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      const v = Number(state.dailyLog[k]) || 0;
-      if (i < 7) thisW += v; else lastW += v;
-    }
-    if ($("weekCompareText")) {
-      const diff = thisW - lastW;
-      $("weekCompareText").textContent = (diff >= 0 ? "+" : "") + diff + " عن الأسبوع الماضي";
-    }
-
-    // Badges
-    const bRow = $("badgesRow");
-    if (bRow) {
-      bRow.replaceChildren();
-      [
-        { label: "أول كلمة", ok: Object.keys(state.learned).length >= 1 },
-        { label: "50 XP", ok: (state.xp || 0) >= 50 },
-        { label: "سلسلة 3 أيام", ok: computeStreak() >= 3 }
-      ].forEach((b) => {
-        const s = document.createElement("span");
-        s.className = "badge-chip" + (b.ok ? " unlocked" : "");
-        s.textContent = b.label;
-        bRow.appendChild(s);
-      });
-    }
-
-    // Word of the day
-    if (!wotd && allWordsFlat.length) wotd = allWordsFlat[Math.floor(Math.random() * allWordsFlat.length)];
-    renderWotd();
-
-    // Daily 5
-    renderDailyFive();
-
-    // Continue
-    if (state.lastLesson && $("continueBtn")) {
-      $("continueText").textContent = state.lastLesson.level + " - " + (state.lastLesson.title || state.lastLesson.id);
-      $("continueBtn").hidden = false;
-    }
-
-    // Levels grid
-    renderLevelsGrid();
-
-    // Weekly chart
-    const chart = $("weeklyChart");
-    if (chart) {
-      chart.replaceChildren();
-      let maxV = 1;
-      const days = [];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-        const v = Number(state.dailyLog[k]) || 0;
-        if (v > maxV) maxV = v;
-        days.push({ label: String(d.getDate()), val: v });
-      }
-      days.forEach((item) => {
-        const col = document.createElement("div");
-        col.className = "bar-col";
-        const track = document.createElement("div");
-        track.className = "bar-track";
-        const fill = document.createElement("div");
-        fill.className = "bar-fill";
-        fill.style.height = Math.round((item.val / maxV) * 100) + "%";
-        track.appendChild(fill);
-        const lbl = document.createElement("span");
-        lbl.className = "bar-label";
-        lbl.textContent = item.label;
-        col.appendChild(track);
-        col.appendChild(lbl);
-        chart.appendChild(col);
-      });
-    }
-
-    // 30-day heatmap
-    const hm = $("activityHeatmap");
-    if (hm) {
-      hm.replaceChildren();
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-        const v = Number(state.dailyLog[k]) || 0;
-        const cell = document.createElement("div");
-        cell.className = "heat-cell" + (v >= 20 ? " heat-l4" : v >= 10 ? " heat-l3" : v >= 4 ? " heat-l2" : v >= 1 ? " heat-l1" : "");
-        cell.title = k + ": " + v;
-        hm.appendChild(cell);
-      }
-    }
-
-    // Accuracy & mistakes
-    const q = state.quizStats || { correct: 0, total: 0 };
-    if ($("quizAccuracySummary")) {
-      $("quizAccuracySummary").textContent = q.total ? (Math.round((q.correct / q.total) * 100) + "% (" + q.correct + "/" + q.total + ")") : "لا يوجد بعد";
-    }
-    const tm = $("topMistakesList");
-    if (tm) {
-      tm.replaceChildren();
-      const entries = Object.keys(state.mistakes).sort((a, b) => state.mistakes[b] - state.mistakes[a]).slice(0, 10);
-      if (!entries.length) {
-        const s = document.createElement("span");
-        s.className = "muted small";
-        s.textContent = "لا توجد أخطاء مسجلة.";
-        tm.appendChild(s);
-      } else {
-        entries.forEach((id) => {
-          const w = allWordsFlat.find((x) => x.id === id);
-          if (!w) return;
-          const s = document.createElement("span");
-          s.className = "badge-chip unlocked";
-          s.textContent = w.en + " (" + state.mistakes[id] + ")";
-          tm.appendChild(s);
+    function chunkFlatWords(arr) {
+      const normalized = arr
+        .map((w, i) => normalizeWord(w, levelId, "auto", i))
+        .filter(Boolean);
+      const chunkSize = 20;
+      const totalChunks = Math.ceil(normalized.length / chunkSize);
+      for (let c = 0; c < totalChunks; c++) {
+        const lid = levelId + "-l" + (c + 1);
+        const slice = normalized.slice(c * chunkSize, (c + 1) * chunkSize).map((w) => ({
+          ...w,
+          lessonId: lid
+        }));
+        lessons.push({
+          id: lid,
+          title: state.lang === "ar" ? "الدرس " + (c + 1) : "Lesson " + (c + 1),
+          titleAr: "الدرس " + (c + 1),
+          titleEn: "Lesson " + (c + 1),
+          words: slice
         });
       }
     }
+
+    if (Array.isArray(payload)) {
+      if (payload.length > 0 && Array.isArray(payload[0].words || payload[0].items || payload[0].cards)) {
+        payload.forEach((les, i) => {
+          const lid = les.id ? String(les.id) : (levelId + "-l" + (i + 1));
+          const list = les.words || les.items || les.cards || [];
+          lessons.push({
+            id: lid,
+            titleAr: String(les.titleAr || les.title || "الدرس " + (i + 1)),
+            titleEn: String(les.titleEn || les.title || "Lesson " + (i + 1)),
+            title: String(les.title || "الدرس " + (i + 1)),
+            words: list.map((w, wi) => normalizeWord(w, levelId, lid, wi)).filter(Boolean)
+          });
+        });
+      } else {
+        chunkFlatWords(payload);
+      }
+    } else if (payload && typeof payload === "object") {
+      const lessonArr = payload.lessons || payload.units || payload.modules;
+      if (Array.isArray(lessonArr)) {
+        lessonArr.forEach((les, i) => {
+          const lid = les.id ? String(les.id) : (levelId + "-l" + (i + 1));
+          const list = les.words || les.items || les.cards || les.vocab || [];
+          lessons.push({
+            id: lid,
+            titleAr: String(les.titleAr || les.title || "الدرس " + (i + 1)),
+            titleEn: String(les.titleEn || les.title || "Lesson " + (i + 1)),
+            title: String(les.title || "الدرس " + (i + 1)),
+            words: list.map((w, wi) => normalizeWord(w, levelId, lid, wi)).filter(Boolean)
+          });
+        });
+      } else {
+        const flatArr = payload.words || payload.items || payload.entries || payload.vocab || payload.data || payload.list || [];
+        if (Array.isArray(flatArr)) chunkFlatWords(flatArr);
+      }
+    }
+
+    const words = [];
+    for (const l of lessons) {
+      for (const w of l.words) words.push(w);
+    }
+
+    return {
+      id: levelId,
+      label: levelMeta.label || levelId.toUpperCase(),
+      title: levelMeta.title || levelId.toUpperCase(),
+      file: levelMeta.file || "",
+      lessons,
+      words
+    };
   }
 
-  function renderWotd() {
-    if (!wotd) return;
-    if ($("wotdWord")) $("wotdWord").textContent = wotd.en;
-    if ($("wotdPhonetic")) $("wotdPhonetic").textContent = wotd.phonetic || "";
-    if ($("wotdMeaning")) $("wotdMeaning").textContent = wotd.ar;
-    if ($("wotdExample")) $("wotdExample").textContent = wotd.example || "";
-    const bm = $("wotdBookmarkBtn");
-    if (bm) {
-      bm.replaceChildren(iconStar(!!state.bookmarks[wotd.id]));
+  function rebuildWordIndex() {
+    allWordsFlat = [];
+    wordMap = {};
+    for (const lvl of Object.values(loadedLevels)) {
+      for (const w of lvl.words) {
+        allWordsFlat.push(w);
+        wordMap[w.id] = w;
+      }
     }
+    for (const cw of state.customWords) {
+      const nw = normalizeWord(cw, "custom", "custom", 0);
+      if (nw) {
+        nw.id = cw.id || nw.id;
+        allWordsFlat.push(nw);
+        wordMap[nw.id] = nw;
+      }
+    }
+  }
+
+  async function loadCatalog() {
+    loadErrorMsg = "";
+    try {
+      const res = await fetch("data/index.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+
+      if (data && Array.isArray(data.levels)) {
+        catalog = {
+          appName: data.appName || "vocabulary",
+          totalWords: Number(data.totalWords) || 0,
+          totalLessons: Number(data.totalLessons) || 0,
+          levels: data.levels.map((lv) => ({
+            id: String(lv.id || "").toLowerCase(),
+            label: String(lv.label || lv.id || "").toUpperCase(),
+            title: String(lv.title || lv.label || ""),
+            lessons: Number(lv.lessons) || 0,
+            words: Number(lv.words) || 0,
+            file: String(lv.file || "")
+          })),
+          packs: Array.isArray(data.packs) ? data.packs : []
+        };
+      } else if (data && data.levels && typeof data.levels === "object") {
+        // Legacy object fallback
+        const lvArr = [];
+        for (const [k, v] of Object.entries(data.levels)) {
+          const meta = { id: k.toLowerCase(), label: k.toUpperCase(), title: v.title || k.toUpperCase(), lessons: 0, words: 0, file: "" };
+          const parsed = parseLevelPayload(v, meta);
+          meta.lessons = parsed.lessons.length;
+          meta.words = parsed.words.length;
+          loadedLevels[meta.id] = parsed;
+          lvArr.push(meta);
+        }
+        catalog.levels = lvArr;
+        rebuildWordIndex();
+      } else {
+        throw new Error("Invalid catalog format");
+      }
+
+      // Eagerly load first level (A1) so Word of the Day, Daily 5, Audio & Quick Games work immediately
+      if (catalog.levels.length > 0 && Object.keys(loadedLevels).length === 0) {
+        const targetId = (state.lastLesson && state.lastLesson.levelId) || catalog.levels[0].id;
+        await ensureLevelLoaded(targetId);
+      }
+      renderAll();
+    } catch (err) {
+      loadErrorMsg = err && err.message ? err.message : "Failed to load data/index.json";
+      renderAll();
+    }
+  }
+
+  async function ensureLevelLoaded(levelId) {
+    const id = String(levelId || "").toLowerCase();
+    if (loadedLevels[id]) return loadedLevels[id];
+    const meta = catalog.levels.find((l) => l.id === id) || catalog.packs.find((p) => String(p.id).toLowerCase() === id);
+    if (!meta || !meta.file) return null;
+    try {
+      const res = await fetch(meta.file, { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const payload = await res.json();
+      const parsed = parseLevelPayload(payload, meta);
+      loadedLevels[id] = parsed;
+      rebuildWordIndex();
+      return parsed;
+    } catch (err) {
+      showToast(
+        (state.lang === "ar" ? "تعذر تحميل ملف المستوى: " : "Failed to load level: ") + meta.file,
+        "error"
+      );
+      return null;
+    }
+  }
+
+  function getLessonKey(levelId, lessonId) {
+    return levelId + "::" + lessonId;
+  }
+
+  function getLevelStats(meta) {
+    const loaded = loadedLevels[meta.id];
+    const totalWords = loaded ? loaded.words.length : (meta.words || 0);
+    const totalLessons = loaded ? loaded.lessons.length : (meta.lessons || 0);
+    let doneLessons = 0;
+    let learnedWords = 0;
+
+    if (loaded) {
+      for (const les of loaded.lessons) {
+        const isDone = Boolean(state.completedLessons[getLessonKey(meta.id, les.id)]);
+        if (isDone) doneLessons++;
+        for (const w of les.words) {
+          if (isDone || state.ratings[w.id] === "green") learnedWords++;
+        }
+      }
+    } else {
+      const prefix = meta.id + "::";
+      for (const k of Object.keys(state.completedLessons)) {
+        if (k.startsWith(prefix) && state.completedLessons[k]) doneLessons++;
+      }
+      const wPrefix = meta.id + "_";
+      for (const [wid, rating] of Object.entries(state.ratings)) {
+        if (wid.startsWith(wPrefix) && rating === "green") learnedWords++;
+      }
+      if (doneLessons > 0 && totalLessons > 0) {
+        const est = Math.round((doneLessons / totalLessons) * totalWords);
+        if (est > learnedWords) learnedWords = est;
+      }
+    }
+
+    const pct = totalWords > 0 ? Math.min(100, Math.round((learnedWords / totalWords) * 100)) : 0;
+    return { totalWords, totalLessons, doneLessons, learnedWords, pct, remainingWords: Math.max(0, totalWords - learnedWords) };
+  }
+
+  function getCurrentLevelProgress() {
+    if (catalog.levels.length === 0) {
+      return { currentLabel: "A1", nextLabel: "A2", pct: 0, remaining: 0, daysLeft: 0, allDone: false };
+    }
+    for (let i = 0; i < catalog.levels.length; i++) {
+      const meta = catalog.levels[i];
+      const st = getLevelStats(meta);
+      if (st.pct < 100) {
+        const nextMeta = catalog.levels[i + 1];
+        const days = state.dailyGoal > 0 ? Math.ceil(st.remainingWords / state.dailyGoal) : 0;
+        return {
+          currentLabel: meta.label,
+          nextLabel: nextMeta ? nextMeta.label : "",
+          pct: st.pct,
+          remaining: st.remainingWords,
+          daysLeft: days,
+          allDone: false
+        };
+      }
+    }
+    const last = catalog.levels[catalog.levels.length - 1];
+    return { currentLabel: last.label, nextLabel: "", pct: 100, remaining: 0, daysLeft: 0, allDone: true };
+  }
+
+  function getTotalLearnedWords() {
+    let count = 0;
+    const seen = new Set();
+    for (const [wid, r] of Object.entries(state.ratings)) {
+      if (r === "green") {
+        seen.add(wid);
+        count++;
+      }
+    }
+    for (const lvl of Object.values(loadedLevels)) {
+      for (const les of lvl.lessons) {
+        if (state.completedLessons[getLessonKey(lvl.id, les.id)]) {
+          for (const w of les.words) {
+            if (!seen.has(w.id)) {
+              seen.add(w.id);
+              count++;
+            }
+          }
+        }
+      }
+    }
+    return count;
+  }
+
+  /* Daily Progress & Streak */
+  function bumpDailyActivity(amount) {
+    const today = todayStr(0);
+    state.dailyLog[today] = (state.dailyLog[today] || 0) + (amount || 1);
+
+    if (state.streak.lastDate !== today) {
+      const yesterday = todayStr(-1);
+      if (state.streak.lastDate === yesterday) {
+        state.streak.count = (state.streak.count || 0) + 1;
+      } else {
+        state.streak.count = 1;
+      }
+      state.streak.lastDate = today;
+    }
+    saveState();
+  }
+
+  function getActiveStreak() {
+    const today = todayStr(0);
+    const yesterday = todayStr(-1);
+    if (state.streak.lastDate === today || state.streak.lastDate === yesterday) {
+      return state.streak.count || 0;
+    }
+    return 0;
+  }
+
+  /* SRS Rating */
+  function rateWord(wordId, rating) {
+    state.ratings[wordId] = rating;
+    const now = Date.now();
+    const prev = state.srs[wordId] || { interval: 0, reps: 0 };
+    if (rating === "red") {
+      state.srs[wordId] = { interval: 0, reps: 0, dueAt: now };
+    } else if (rating === "yellow") {
+      state.srs[wordId] = { interval: 1, reps: Math.max(1, prev.reps), dueAt: now + 86400000 };
+    } else {
+      const nextDays = prev.interval <= 0 ? 3 : prev.interval <= 3 ? 7 : prev.interval <= 7 ? 14 : 30;
+      state.srs[wordId] = { interval: nextDays, reps: (prev.reps || 0) + 1, dueAt: now + nextDays * 86400000 };
+    }
+    bumpDailyActivity(1);
+    saveState();
+    renderStats();
+    renderShareCard();
+  }
+
+  function toggleBookmark(wordId) {
+    if (state.bookmarks[wordId]) {
+      delete state.bookmarks[wordId];
+      showToast(state.lang === "ar" ? "أزيلت من المحفوظات" : "Removed from bookmarks");
+    } else {
+      state.bookmarks[wordId] = true;
+      showToast(state.lang === "ar" ? "حُفظت الكلمة" : "Bookmarked");
+    }
+    saveState();
+  }
+
+  /* Speech Synthesis Engine */
+  function refreshVoices() {
+    if (!("speechSynthesis" in window)) return;
+    const all = window.speechSynthesis.getVoices() || [];
+    const accent = state.audio.accent || "ALL";
+    let filtered = all.filter((v) => String(v.lang || "").toLowerCase().startsWith("en"));
+    if (accent === "US") {
+      const us = filtered.filter((v) => /en[-_]us/i.test(v.lang));
+      if (us.length) filtered = us;
+    } else if (accent === "UK") {
+      const uk = filtered.filter((v) => /en[-_]gb/i.test(v.lang));
+      if (uk.length) filtered = uk;
+    }
+    voicesList = filtered.length ? filtered : all;
+    renderVoiceDropdown();
+  }
+
+  function pickSelectedVoice() {
+    if (!voicesList.length) refreshVoices();
+    if (state.audio.voiceURI) {
+      const match = voicesList.find((v) => v.voiceURI === state.audio.voiceURI);
+      if (match) return match;
+    }
+    const accent = state.audio.accent || "ALL";
+    if (accent === "US") {
+      const us = voicesList.find((v) => /en[-_]us/i.test(v.lang));
+      if (us) return us;
+    }
+    if (accent === "UK") {
+      const uk = voicesList.find((v) => /en[-_]gb/i.test(v.lang));
+      if (uk) return uk;
+    }
+    return voicesList[0] || null;
+  }
+
+  function speakText(text, opts) {
+    const clean = String(text || "").trim();
+    if (!clean || clean === "-") return Promise.resolve();
+    if (!("speechSynthesis" in window)) {
+      showToast(state.lang === "ar" ? "المتصفح لا يدعم النطق الصوتي" : "Speech not supported", "warning");
+      return Promise.resolve();
+    }
+    const o = opts || {};
+    if (!o.keepQueue) window.speechSynthesis.cancel();
+    return new Promise((resolve) => {
+      try {
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = state.audio.accent === "UK" ? "en-GB" : "en-US";
+        const voice = pickSelectedVoice();
+        if (voice) u.voice = voice;
+        u.rate = Math.max(0.4, Math.min(2, Number(o.rate || state.audio.rate || 1)));
+        u.pitch = Math.max(0.5, Math.min(1.5, Number(state.audio.pitch || 1)));
+        u.volume = Math.max(0.05, Math.min(1, Number(state.audio.volume || 1)));
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        u.onend = done;
+        u.onerror = done;
+        window.speechSynthesis.speak(u);
+        setTimeout(done, Math.max(5000, clean.length * 140));
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  function renderVoiceDropdown() {
+    const triggerLabel = $("voiceTriggerLabel");
+    const menu = $("voiceMenu");
+    if (!triggerLabel || !menu) return;
+    menu.replaceChildren();
+    const sel = pickSelectedVoice();
+    triggerLabel.textContent = sel ? (sel.name + " (" + sel.lang + ")") : (state.lang === "ar" ? "الصوت الافتراضي" : "Default voice");
+
+    voicesList.forEach((v) => {
+      const li = el("li", {
+        class: "custom-select-option" + (sel && v.voiceURI === sel.voiceURI ? " is-selected" : ""),
+        role: "option",
+        text: v.name + " (" + v.lang + ")",
+        onClick: () => {
+          state.audio.voiceURI = v.voiceURI;
+          saveState();
+          renderVoiceDropdown();
+          menu.hidden = true;
+          $("voiceTrigger").setAttribute("aria-expanded", "false");
+        }
+      });
+      menu.appendChild(li);
+    });
+  }
+
+  /* Views & Hash Routing */
+  function showView(name, skipHash) {
+    currentView = name;
+    stopActiveGames();
+    const views = {
+      home: "homeView",
+      level: "levelView",
+      lesson: "lessonView",
+      collection: "collectionView",
+      custom: "customWordsView",
+      confusing: "confusingView"
+    };
+    for (const [k, id] of Object.entries(views)) {
+      if ($(id)) $(id).hidden = k !== name;
+    }
+
+    document.querySelectorAll("#bottomNav button").forEach((btn) => {
+      const nav = btn.getAttribute("data-nav");
+      btn.classList.toggle(
+        "is-active",
+        (nav === "home" && name === "home") ||
+        (nav === "levels" && (name === "level" || name === "lesson")) ||
+        (nav === "bookmarks" && name === "collection" && currentCollectionType === "bookmarks")
+      );
+    });
+
+    if (!skipHash) {
+      let hash = "#home";
+      if (name === "level" && currentLevelId) hash = "#level/" + currentLevelId;
+      else if (name === "lesson" && currentLevelId && currentLessonId) hash = "#lesson/" + currentLevelId + "/" + currentLessonId;
+      else if (name === "collection" && currentCollectionType) hash = "#collection/" + currentCollectionType;
+      else if (name === "custom") hash = "#custom";
+      else if (name === "confusing") hash = "#confusing";
+      if (location.hash !== hash) history.replaceState(null, "", hash);
+    }
+
+    window.scrollTo({ top: 0, behavior: state.perf === "lite" ? "auto" : "smooth" });
+  }
+
+  async function routeFromHash() {
+    const h = (location.hash || "").replace(/^#/, "");
+    if (!h || h === "home") {
+      showView("home", true);
+      return;
+    }
+    const parts = h.split("/");
+    if (parts[0] === "level" && parts[1]) {
+      await openLevel(parts[1], true);
+    } else if (parts[0] === "lesson" && parts[1] && parts[2]) {
+      await openLesson(parts[1], parts[2], true);
+    } else if (parts[0] === "collection" && parts[1]) {
+      openCollection(parts[1], true);
+    } else if (parts[0] === "custom") {
+      openCustomWords(true);
+    } else if (parts[0] === "confusing") {
+      openConfusingWords(true);
+    } else {
+      showView("home", true);
+    }
+  }
+
+  /* Render Home & Dashboard */
+  function renderAll() {
+    applyI18n();
+    applyThemeAndColors();
+    syncSettingsUI();
+    renderStats();
+    renderWotd();
+    renderResumeCard();
+    renderDailyFive();
+    renderLevelsGrid();
+    renderAnalytics();
+    renderShareCard();
+    if ($("headerAvatarText")) {
+      const av = (state.profile.avatarLetter || state.profile.displayName || "U").trim().slice(0, 2).toUpperCase();
+      $("headerAvatarText").textContent = av || "U";
+    }
+  }
+
+  function renderStats() {
+    const today = todayStr(0);
+    const todayCount = state.dailyLog[today] || 0;
+    const goal = Number(state.dailyGoal) || 20;
+    const pct = Math.min(100, Math.round((todayCount / goal) * 100));
+
+    if ($("goalRingText")) $("goalRingText").textContent = pct + "%";
+    if ($("goalRingFg")) {
+      const offset = RING_CIRCUMFERENCE - (pct / 100) * RING_CIRCUMFERENCE;
+      $("goalRingFg").setAttribute("stroke-dashoffset", String(offset.toFixed(2)));
+    }
+    if ($("goalSubText")) $("goalSubText").textContent = todayCount + " / " + goal;
+
+    const eta = $("etaText");
+    if (eta) {
+      if (allWordsFlat.length === 0) {
+        eta.textContent = loadErrorMsg
+          ? (state.lang === "ar" ? "تعذر تحميل ملفات الدروس" : "Could not load lessons")
+          : (state.lang === "ar" ? "جاري تحميل الدروس..." : "Loading lessons...");
+      } else if (todayCount >= goal) {
+        eta.textContent = state.lang === "ar" ? "اكتمل هدف اليوم" : "Daily goal reached";
+      } else {
+        const rem = goal - todayCount;
+        eta.textContent = state.lang === "ar" ? ("متبقي " + rem + " كلمة اليوم") : (rem + " words left today");
+      }
+    }
+
+    const streak = getActiveStreak();
+    if ($("dailyStreakCount")) $("dailyStreakCount").textContent = String(streak);
+    if ($("weekCompareText")) {
+      let thisWeek = 0;
+      let prevWeek = 0;
+      for (let i = 0; i < 7; i++) thisWeek += state.dailyLog[todayStr(-i)] || 0;
+      for (let i = 7; i < 14; i++) prevWeek += state.dailyLog[todayStr(-i)] || 0;
+      const diff = thisWeek - prevWeek;
+      const sign = diff >= 0 ? "+" : "";
+      $("weekCompareText").textContent = state.lang === "ar"
+        ? (sign + diff + " عن الأسبوع الماضي")
+        : (sign + diff + " vs last week");
+    }
+
+    const lp = getCurrentLevelProgress();
+    if ($("currentLevelText")) {
+      $("currentLevelText").textContent = lp.currentLabel + " (" + lp.pct + "%)";
+    }
+    if ($("nextLevelProgressFill")) {
+      $("nextLevelProgressFill").style.width = lp.pct + "%";
+    }
+    if ($("nextLevelMetaText")) {
+      if (allWordsFlat.length === 0 && catalog.levels.length === 0) {
+        $("nextLevelMetaText").textContent = state.lang === "ar" ? "ابدأ بتحميل المستويات" : "Load a level to begin";
+      } else if (lp.allDone) {
+        $("nextLevelMetaText").textContent = state.lang === "ar" ? "أتممت كل المستويات" : "All levels completed";
+      } else if (lp.nextLabel) {
+        $("nextLevelMetaText").textContent = state.lang === "ar"
+          ? ("متبقي " + lp.remaining + " كلمة لـ " + lp.nextLabel + " (~" + lp.daysLeft + " يوم)")
+          : (lp.remaining + " words to " + lp.nextLabel + " (~" + lp.daysLeft + " days)");
+      } else {
+        $("nextLevelMetaText").textContent = state.lang === "ar"
+          ? ("متبقي " + lp.remaining + " كلمة لإتمام " + lp.currentLabel)
+          : (lp.remaining + " words left in " + lp.currentLabel);
+      }
+    }
+  }
+
+  function pickWotd(forceNew) {
+    const today = todayStr(0);
+    if (!forceNew && state.wotdDate === today && state.wotdId && wordMap[state.wotdId]) {
+      return wordMap[state.wotdId];
+    }
+    if (!allWordsFlat.length) return null;
+    const pool = allWordsFlat;
+    const seed = forceNew
+      ? Math.floor(Math.random() * pool.length)
+      : (today.replace(/-/g, "") * 13) % pool.length;
+    const chosen = pool[seed];
+    state.wotdDate = today;
+    state.wotdId = chosen.id;
+    saveState();
+    return chosen;
+  }
+
+  function renderWotd(forceNew) {
+    const w = pickWotd(forceNew);
+    const wordEl = $("wotdWord");
+    const phonEl = $("wotdPhonetic");
+    const meanEl = $("wotdMeaning");
+    const exEl = $("wotdExample");
+    const bmBtn = $("wotdBookmarkBtn");
+
+    if (!w) {
+      if (wordEl) wordEl.textContent = "-";
+      if (phonEl) phonEl.textContent = "";
+      if (meanEl) meanEl.textContent = loadErrorMsg
+        ? (state.lang === "ar" ? "تعذر تحميل ملفات الدروس." : "Could not load lesson files.")
+        : "";
+      if (exEl) exEl.textContent = "";
+      return;
+    }
+
+    if (wordEl) wordEl.textContent = w.en;
+    if (phonEl) phonEl.textContent = w.phonetic || "";
+    if (meanEl) meanEl.textContent = w.ar || "";
+    if (exEl) exEl.textContent = w.example || "";
+    if (bmBtn) {
+      bmBtn.replaceChildren(iconStar(Boolean(state.bookmarks[w.id])));
+      bmBtn.classList.toggle("is-active-mark", Boolean(state.bookmarks[w.id]));
+    }
+  }
+
+  function renderResumeCard() {
+    const cont = $("continueBlock");
+    const intro = $("quickAccessIntro");
+    if (!cont || !intro) return;
+
+    const hasLast = state.lastLesson && state.lastLesson.levelId && state.lastLesson.lessonId;
+    if (!hasLast) {
+      cont.hidden = true;
+      intro.hidden = false;
+      return;
+    }
+    cont.hidden = false;
+    intro.hidden = true;
+    const lvLabel = (state.lastLesson.levelLabel || state.lastLesson.levelId).toUpperCase();
+    $("continueText").textContent = lvLabel + " - " + (state.lastLesson.lessonTitle || state.lastLesson.lessonId);
+    $("continueSub").textContent = state.lang === "ar" ? "اضغط للمتابعة من حيث توقفت." : "Click to continue where you left off.";
   }
 
   function renderDailyFive() {
-    const el = $("dailyFiveList");
-    if (!el) return;
-    el.replaceChildren();
-    const list = allWordsFlat.slice(0, 5);
-    if (!list.length) {
-      const m = document.createElement("div");
-      m.className = "muted small";
-      m.textContent = "أضف كلمات أو افتح الموقع عبر استضافة لقراءة ملفات الدروس.";
-      el.appendChild(m);
+    const box = $("dailyFiveList");
+    if (!box) return;
+    box.replaceChildren();
+    if (!allWordsFlat.length) {
+      box.appendChild(el("div", {
+        class: "muted small",
+        text: state.lang === "ar"
+          ? "اختر مستوى من الأسفل أو أضف كلماتك للبدء."
+          : "Choose a level below or add custom words to start."
+      }));
       return;
     }
-    list.forEach((w) => {
-      const row = document.createElement("div");
-      row.className = "daily-five-item";
-      const txt = document.createElement("div");
-      const en = document.createElement("strong");
-      en.textContent = w.en;
-      const ar = document.createElement("div");
-      ar.className = "muted small";
-      ar.textContent = w.ar;
-      txt.appendChild(en);
-      txt.appendChild(ar);
-      const sp = document.createElement("button");
-      sp.type = "button";
-      sp.className = "secondary icon-only";
-      sp.appendChild(iconSpeak());
-      sp.addEventListener("click", () => window.VocabAudio.speakWord(w));
-      row.appendChild(txt);
-      row.appendChild(sp);
-      el.appendChild(row);
+
+    const today = todayStr(0);
+    let ids = state.dailyFiveDate === today ? state.dailyFiveIds.filter((id) => Boolean(wordMap[id])) : [];
+    if (ids.length < 5) {
+      const shuffled = [...allWordsFlat].sort(() => Math.random() - 0.5).slice(0, 5);
+      ids = shuffled.map((w) => w.id);
+      state.dailyFiveDate = today;
+      state.dailyFiveIds = ids;
+      saveState();
+    }
+
+    ids.forEach((id) => {
+      const w = wordMap[id];
+      if (!w) return;
+      const chip = el("button", {
+        type: "button",
+        class: "daily-five-chip",
+        onClick: () => speakText(w.en)
+      }, [
+        el("strong", { dir: "ltr", text: w.en }),
+        el("span", { class: "muted small", text: w.ar || "" })
+      ]);
+      box.appendChild(chip);
     });
   }
 
@@ -741,1294 +1455,2000 @@
     const grid = $("levelsGrid");
     if (!grid) return;
     grid.replaceChildren();
-    LEVELS.forEach((lv) => {
-      const lessons = (catalog.levels && catalog.levels[lv.id]) || [];
-      const done = lessons.filter((ls) => state.completedLessons[lv.id + "_" + (ls.id || ls.title)]).length;
-      const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
 
-      const card = document.createElement("div");
-      card.className = "card card-interactive level-card";
-      card.style.cursor = "pointer";
+    const items = [...catalog.levels, ...catalog.packs];
+    if (!items.length) {
+      grid.appendChild(el("div", {
+        class: "card muted small",
+        text: loadErrorMsg
+          ? ("Error: " + loadErrorMsg)
+          : (state.lang === "ar" ? "لا توجد مستويات متاحة حالياً." : "No levels found.")
+      }));
+      return;
+    }
 
-      const pill = document.createElement("span");
-      pill.className = "level-pill";
-      pill.textContent = lv.id;
-
-      const h = document.createElement("h3");
-      h.style.margin = "0";
-      h.textContent = state.lang === "ar" ? lv.nameAr : lv.nameEn;
-
-      const track = document.createElement("div");
-      track.className = "progress-track";
-      const fill = document.createElement("div");
-      fill.className = "progress-fill";
-      fill.style.width = pct + "%";
-      track.appendChild(fill);
-
-      const meta = document.createElement("div");
-      meta.className = "muted small";
-      meta.textContent = lessons.length ? (done + " / " + lessons.length + " دروس") : "جاهز";
-
-      card.appendChild(pill);
-      card.appendChild(h);
-      card.appendChild(track);
-      card.appendChild(meta);
-      card.addEventListener("click", () => openLevel(lv.id));
+    items.forEach((meta) => {
+      const st = getLevelStats(meta);
+      const isLoaded = Boolean(loadedLevels[meta.id]);
+      const card = el("button", {
+        type: "button",
+        class: "level-card",
+        onClick: () => openLevel(meta.id)
+      }, [
+        el("div", { class: "level-card-head" }, [
+          el("span", { class: "level-pill" + (st.pct >= 100 ? " sec" : ""), dir: "ltr", text: meta.label }),
+          el("span", { class: "muted small", dir: "ltr", text: st.pct + "%" })
+        ]),
+        el("div", { class: "level-card-title", text: meta.title + " (" + meta.label + ")" }),
+        el("div", { class: "progress-track" }, [
+          el("div", { class: "progress-fill", style: "width:" + st.pct + "%;" })
+        ]),
+        el("div", { class: "level-card-meta" }, [
+          el("span", { text: isLoaded ? (st.doneLessons + " / " + st.totalLessons + (state.lang === "ar" ? " درس" : " lessons")) : (meta.lessons + (state.lang === "ar" ? " درس" : " lessons")) }),
+          el("span", { dir: "ltr", text: st.learnedWords + " / " + st.totalWords })
+        ])
+      ]);
       grid.appendChild(card);
     });
   }
 
-  function openLevel(levelId) {
-    currentLevel = levelId;
-    const lv = LEVELS.find((x) => x.id === levelId) || { id: levelId, nameAr: levelId, nameEn: levelId };
-    $("levelViewTitle").textContent = state.lang === "ar" ? lv.nameAr : lv.nameEn;
-    const lessons = (catalog.levels && catalog.levels[levelId]) || [];
-    const done = lessons.filter((ls) => state.completedLessons[levelId + "_" + (ls.id || ls.title)]).length;
-    const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
-    $("levelViewProgressFill").style.width = pct + "%";
-    $("levelViewMeta").textContent = done + " / " + lessons.length + " دروس مكتملة (" + pct + "%)";
+  function renderAnalytics() {
+    const wc = $("weeklyChart");
+    if (wc) {
+      wc.replaceChildren();
+      let maxVal = 1;
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const key = todayStr(-i);
+        const val = state.dailyLog[key] || 0;
+        if (val > maxVal) maxVal = val;
+        days.push({ label: key.slice(8), val });
+      }
+      days.forEach((d) => {
+        const h = d.val > 0 ? Math.max(8, Math.round((d.val / maxVal) * 100)) : 0;
+        wc.appendChild(el("div", { class: "weekly-bar-col", title: d.val + " words" }, [
+          el("div", { class: "weekly-bar-track" }, [
+            el("div", { class: "weekly-bar-fill", style: "height:" + h + "%;" })
+          ]),
+          el("span", { class: "weekly-bar-label", dir: "ltr", text: d.label })
+        ]));
+      });
+    }
+
+    const hm = $("activityHeatmap");
+    if (hm) {
+      hm.replaceChildren();
+      for (let i = 29; i >= 0; i--) {
+        const key = todayStr(-i);
+        const val = state.dailyLog[key] || 0;
+        let cls = "heat-cell";
+        if (val >= 20) cls += " l4";
+        else if (val >= 10) cls += " l3";
+        else if (val >= 4) cls += " l2";
+        else if (val >= 1) cls += " l1";
+        hm.appendChild(el("div", { class: cls, title: key + ": " + val }));
+      }
+    }
+
+    const acc = $("quizAccuracySummary");
+    if (acc) {
+      if (state.quizStats.total > 0) {
+        const pct = Math.round((state.quizStats.correct / state.quizStats.total) * 100);
+        acc.textContent = pct + "% (" + state.quizStats.correct + "/" + state.quizStats.total + ")";
+      } else {
+        acc.textContent = state.lang === "ar" ? "لا يوجد بعد" : "No data";
+      }
+    }
+
+    const tm = $("topMistakesList");
+    if (tm) {
+      tm.replaceChildren();
+      const sorted = Object.entries(state.mistakes)
+        .filter(([, count]) => count > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 8);
+      if (!sorted.length) {
+        tm.appendChild(el("span", {
+          class: "muted small",
+          text: state.lang === "ar" ? "لا توجد أخطاء مسجلة." : "No mistakes recorded."
+        }));
+      } else {
+        sorted.forEach(([wid, count]) => {
+          const w = wordMap[wid];
+          if (!w) return;
+          tm.appendChild(el("button", {
+            type: "button",
+            class: "badge-chip",
+            onClick: () => speakText(w.en)
+          }, [
+            el("span", { dir: "ltr", text: w.en }),
+            el("span", { class: "muted", dir: "ltr", text: "(" + count + ")" })
+          ]));
+        });
+      }
+    }
+  }
+
+  /* Level & Lesson Views */
+  async function openLevel(levelId, skipHash) {
+    const id = String(levelId || "").toLowerCase();
+    const meta = catalog.levels.find((l) => l.id === id) || catalog.packs.find((p) => String(p.id).toLowerCase() === id);
+    if (!meta) return;
+    currentLevelId = id;
+    $("levelViewTitle").textContent = meta.title + " (" + meta.label + ")";
+    $("lessonsGrid").replaceChildren(el("div", {
+      class: "card muted small",
+      text: state.lang === "ar" ? "جاري تحميل دروس المستوى..." : "Loading lessons..."
+    }));
+    showView("level", skipHash);
+
+    const lvl = await ensureLevelLoaded(id);
+    if (!lvl) {
+      $("lessonsGrid").replaceChildren(el("div", {
+        class: "card muted small",
+        text: state.lang === "ar" ? "تعذر تحميل ملف الدروس." : "Could not load lessons."
+      }));
+      return;
+    }
+    renderLevelView(meta, lvl);
+  }
+
+  function renderLevelView(meta, lvl) {
+    const st = getLevelStats(meta);
+    $("levelViewProgressFill").style.width = st.pct + "%";
+    $("levelViewMeta").textContent = state.lang === "ar"
+      ? (st.doneLessons + " / " + st.totalLessons + " درس | " + st.learnedWords + " / " + st.totalWords + " كلمة (" + st.pct + "%)")
+      : (st.doneLessons + " / " + st.totalLessons + " lessons | " + st.learnedWords + " / " + st.totalWords + " words (" + st.pct + "%)");
+    const days = state.dailyGoal > 0 ? Math.ceil(st.remainingWords / state.dailyGoal) : 0;
+    $("levelEtaMeta").textContent = st.remainingWords > 0
+      ? (state.lang === "ar" ? ("~" + days + " يوم متبقي") : ("~" + days + " days left"))
+      : (state.lang === "ar" ? "مكتمل" : "Complete");
+
     const grid = $("lessonsGrid");
     grid.replaceChildren();
-    if (!lessons.length) {
-      const empty = document.createElement("div");
-      empty.className = "card muted small";
-      empty.textContent = "لا توجد دروس محمّلة لهذا المستوى حالياً. تأكد من فتح الموقع عبر رابط استضافة (https) أو تحقق من مجلد data.";
-      grid.appendChild(empty);
-    }
-    lessons.forEach((ls, idx) => {
-      const key = levelId + "_" + (ls.id || ls.title || idx);
-      const isDone = !!state.completedLessons[key];
-      const card = document.createElement("div");
-      card.className = "card card-interactive level-card";
-      card.style.cursor = "pointer";
-      const badge = document.createElement("span");
-      badge.className = "level-pill" + (isDone ? " sec" : "");
-      badge.textContent = isDone ? "مكتمل" : ("درس " + (idx + 1));
-      const h = document.createElement("h3");
-      h.style.margin = "0";
-      h.textContent = ls.title || ("Lesson " + (idx + 1));
-      const count = document.createElement("div");
-      count.className = "muted small";
-      count.textContent = (Array.isArray(ls.words) ? ls.words.length : 0) + " كلمة";
-      card.appendChild(badge);
-      card.appendChild(h);
-      card.appendChild(count);
-      card.addEventListener("click", () => openLesson(levelId, ls));
-      grid.appendChild(card);
+    lvl.lessons.forEach((les, idx) => {
+      const done = Boolean(state.completedLessons[getLessonKey(lvl.id, les.id)]);
+      const learnedInLesson = les.words.filter((w) => done || state.ratings[w.id] === "green").length;
+      const pct = les.words.length ? Math.round((learnedInLesson / les.words.length) * 100) : 0;
+      const title = state.lang === "ar" ? (les.titleAr || les.title) : (les.titleEn || les.title);
+
+      grid.appendChild(el("button", {
+        type: "button",
+        class: "lesson-card" + (done ? " is-done" : ""),
+        onClick: () => openLesson(lvl.id, les.id)
+      }, [
+        el("div", { class: "level-card-head" }, [
+          el("span", { class: "level-pill" + (done ? " sec" : ""), dir: "ltr", text: "#" + (idx + 1) }),
+          el("span", { class: "muted small", dir: "ltr", text: pct + "%" })
+        ]),
+        el("div", { class: "level-card-title", text: title }),
+        el("div", { class: "progress-track" }, [
+          el("div", { class: "progress-fill", style: "width:" + pct + "%;" })
+        ]),
+        el("div", { class: "level-card-meta" }, [
+          el("span", { text: done ? (state.lang === "ar" ? "مكتمل" : "Done") : (state.lang === "ar" ? "قيد الدراسة" : "Open") }),
+          el("span", { dir: "ltr", text: learnedInLesson + " / " + les.words.length })
+        ])
+      ]));
     });
-    showSection("levelView");
   }
 
-  function openLesson(levelId, lesson) {
-    currentLevel = levelId;
-    currentLesson = lesson;
-    currentLessonWords = getLessonWordList(levelId, lesson);
-    state.lastLesson = { level: levelId, id: lesson.id || lesson.title, title: lesson.title };
+  async function openLesson(levelId, lessonId, skipHash) {
+    const lvl = await ensureLevelLoaded(levelId);
+    if (!lvl) return;
+    const les = lvl.lessons.find((l) => l.id === lessonId);
+    if (!les) return;
+
+    currentLevelId = lvl.id;
+    currentLessonId = les.id;
+    currentLessonWords = [...les.words];
+    currentWordFilter = "all";
+    currentTagFilter = "";
+
+    const title = state.lang === "ar" ? (les.titleAr || les.title) : (les.titleEn || les.title);
+    state.lastLesson = { levelId: lvl.id, levelLabel: lvl.label, lessonId: les.id, lessonTitle: title };
     saveState();
-    $("lessonViewTitle").textContent = levelId + " - " + (lesson.title || lesson.id);
-    $("lessonViewSubtitle").textContent = currentLessonWords.length + " كلمة";
-    const learnedCount = currentLessonWords.filter((w) => state.learned[w.id]).length;
-    const memPct = currentLessonWords.length ? Math.round((learnedCount / currentLessonWords.length) * 100) : 0;
-    $("lessonMemoryStrength").textContent = "قوة الذاكرة: " + memPct + "%";
-    switchLessonTab("words");
+    logActivity((state.lang === "ar" ? "فتح الدرس: " : "Opened lesson: ") + lvl.label + " - " + title);
+
+    $("lessonViewTitle").textContent = lvl.label + " - " + title;
+    $("lessonViewSubtitle").textContent = les.words.length + (state.lang === "ar" ? " كلمة في هذا الدرس" : " words in this lesson");
+    updateLessonStrengthBadge();
+    populateLessonTags();
+    setLessonTab("words");
     renderLessonWords();
-    showSection("lessonView");
-    location.hash = encodeURIComponent(levelId + "/" + (lesson.id || ""));
+    renderResumeCard();
+    resetStudyTimer();
+    showView("lesson", skipHash);
   }
 
-  function switchLessonTab(tab) {
-    document.querySelectorAll(".lesson-tab[data-tab]").forEach((b) => {
-      b.classList.toggle("is-active", b.getAttribute("data-tab") === tab);
+  function updateLessonStrengthBadge() {
+    const badge = $("lessonMemoryStrength");
+    if (!badge) return;
+    const total = currentLessonWords.length || 1;
+    const greens = currentLessonWords.filter((w) => state.ratings[w.id] === "green").length;
+    const pct = Math.round((greens / total) * 100);
+    badge.textContent = (state.lang === "ar" ? "إتقان: " : "Mastery: ") + pct + "%";
+  }
+
+  function populateLessonTags() {
+    const sel = $("lessonTagFilter");
+    if (!sel) return;
+    sel.replaceChildren(el("option", { value: "", text: state.lang === "ar" ? "كل الوسوم" : "All Tags" }));
+    const tags = new Set();
+    currentLessonWords.forEach((w) => (w.tags || []).forEach((tg) => tags.add(tg)));
+    tags.forEach((tg) => sel.appendChild(el("option", { value: tg, text: tg })));
+  }
+
+  function setLessonTab(tabName) {
+    document.querySelectorAll("#lessonView .lesson-tab").forEach((b) => {
+      b.classList.toggle("is-active", b.getAttribute("data-tab") === tabName);
     });
-    $("tabWords").hidden = tab !== "words";
-    $("tabFlashcards").hidden = tab !== "flashcards";
-    $("tabListen").hidden = tab !== "listen";
-    $("tabPractice").hidden = tab !== "practice";
-    if (tab === "flashcards") {
-      fcWords = currentLessonWords.slice();
+    $("tabWords").hidden = tabName !== "words";
+    $("tabFlashcards").hidden = tabName !== "flashcards";
+    $("tabListen").hidden = tabName !== "listen";
+    $("tabPractice").hidden = tabName !== "practice";
+
+    if (tabName === "flashcards") {
+      fcDeck = [...currentLessonWords];
       fcIndex = 0;
+      fcFlipped = false;
       renderFlashcard();
+    } else if (tabName === "listen") {
+      prepareListenDeck(getFilteredListenWords(currentLessonWords));
     }
-    if (tab === "listen") renderListenStage();
   }
 
-  function createWordCard(w, onChanged) {
+  function buildWordCardNode(w, opts) {
+    const o = opts || {};
     const rating = state.ratings[w.id] || "";
-    const card = document.createElement("div");
-    card.className = "card word-card" + (rating ? " rate-" + rating : "");
+    const bm = Boolean(state.bookmarks[w.id]);
 
-    const head = document.createElement("div");
-    head.className = "word-head";
+    const card = el("div", {
+      class: "word-card",
+      onClick: (e) => {
+        if (e.target.closest("button")) return;
+        if (o.peekable) card.classList.toggle("revealed");
+      }
+    });
 
-    const left = document.createElement("div");
-    const enRow = document.createElement("div");
-    enRow.className = "word-en-row";
-    const en = document.createElement("span");
-    en.className = "word-en";
-    en.textContent = w.en;
-    enRow.appendChild(en);
-    if (state.vis.pos && w.pos) {
-      const pos = document.createElement("span");
-      pos.className = "word-pos";
-      pos.textContent = w.pos;
-      enRow.appendChild(pos);
+    const bmBtn = el("button", {
+      type: "button",
+      class: "secondary icon-only" + (bm ? " is-active-mark" : ""),
+      title: "Bookmark",
+      "aria-label": "Bookmark",
+      onClick: () => {
+        toggleBookmark(w.id);
+        bmBtn.replaceChildren(iconStar(Boolean(state.bookmarks[w.id])));
+        bmBtn.classList.toggle("is-active-mark", Boolean(state.bookmarks[w.id]));
+      }
+    }, iconStar(bm));
+
+    const top = el("div", { class: "word-top" }, [
+      el("div", {}, [
+        el("div", { class: "word-en", dir: "ltr", text: w.en }),
+        state.vis.phonetic && w.phonetic ? el("div", { class: "word-phonetic", dir: "ltr", text: w.phonetic }) : null
+      ]),
+      el("div", { class: "btn-row", style: "gap:4px;" }, [
+        el("button", {
+          type: "button",
+          class: "secondary icon-only",
+          title: "Speak",
+          "aria-label": "Speak",
+          onClick: () => speakText(w.en)
+        }, iconSpeaker(false)),
+        el("button", {
+          type: "button",
+          class: "secondary icon-only",
+          title: "Slow 0.6x",
+          "aria-label": "Slow 0.6x",
+          onClick: () => speakText(w.en, { rate: 0.6 })
+        }, iconSlow()),
+        bmBtn
+      ])
+    ]);
+
+    card.appendChild(top);
+    if (state.vis.pos && w.pos) card.appendChild(el("span", { class: "word-pos", dir: "ltr", text: w.pos }));
+    card.appendChild(el("div", { class: "word-ar", text: w.ar || "-" }));
+    if (state.vis.example && w.example) card.appendChild(el("div", { class: "word-example", dir: "ltr", text: w.example }));
+    if (state.vis.exampleAr && w.exampleAr) card.appendChild(el("div", { class: "word-example-ar", text: w.exampleAr }));
+    if (state.vis.root && w.root) card.appendChild(el("div", { class: "word-meta", text: (state.lang === "ar" ? "الجذر: " : "Root: ") + w.root }));
+    if (state.vis.mnemonic && w.mnemonic) card.appendChild(el("div", { class: "word-meta", text: w.mnemonic }));
+
+    if (w.tags && w.tags.length) {
+      card.appendChild(el("div", { class: "word-tags" }, w.tags.map((tg) => el("span", { class: "tag-chip", text: tg }))));
     }
-    const ar = document.createElement("div");
-    ar.className = "word-ar";
-    ar.textContent = w.ar;
-    ar.addEventListener("click", () => ar.classList.toggle("revealed"));
-    left.appendChild(enRow);
-    left.appendChild(ar);
 
-    const actions = document.createElement("div");
-    actions.className = "btn-row";
-
-    const spBtn = document.createElement("button");
-    spBtn.type = "button";
-    spBtn.className = "secondary icon-only";
-    spBtn.title = "نطق";
-    spBtn.appendChild(iconSpeak());
-    spBtn.addEventListener("click", () => window.VocabAudio.speakWord(w));
-
-    const slBtn = document.createElement("button");
-    slBtn.type = "button";
-    slBtn.className = "secondary icon-only";
-    slBtn.title = "0.6x";
-    slBtn.appendChild(iconSlow());
-    slBtn.addEventListener("click", () => window.VocabAudio.speakWord(w, { slow: true }));
-
-    const bmBtn = document.createElement("button");
-    bmBtn.type = "button";
-    bmBtn.className = "secondary icon-only";
-    bmBtn.title = "حفظ";
-    bmBtn.appendChild(iconStar(!!state.bookmarks[w.id]));
-    bmBtn.addEventListener("click", () => {
-      if (state.bookmarks[w.id]) delete state.bookmarks[w.id]; else state.bookmarks[w.id] = 1;
-      saveState();
-      bmBtn.replaceChildren(iconStar(!!state.bookmarks[w.id]));
-      if (onChanged) onChanged();
-    });
-
-    const cpBtn = document.createElement("button");
-    cpBtn.type = "button";
-    cpBtn.className = "secondary icon-only";
-    cpBtn.title = "نسخ";
-    cpBtn.appendChild(iconCopy());
-    cpBtn.addEventListener("click", () => {
-      const txt = w.en + " - " + w.ar + (w.example ? "\n" + w.example : "");
-      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
-      showToast("تم نسخ الكلمة", "success");
-    });
-
-    // Traffic light rating
-    const tl = document.createElement("div");
-    tl.className = "tl-group";
-    ["red", "yellow", "green"].forEach((c) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "tl-btn tl-" + c + (rating === c ? " is-on" : "");
-      b.title = c === "red" ? "صعبة" : c === "yellow" ? "متوسطة" : "متقنة";
-      b.textContent = c === "red" ? "1" : c === "yellow" ? "2" : "3";
-      b.addEventListener("click", () => {
-        state.ratings[w.id] = c;
-        state.learned[w.id] = 1;
-        state.srs[w.id] = Date.now() + (c === "green" ? 3 : c === "yellow" ? 1 : 0.25) * 86400000;
-        addDailyActivity(1);
-        addXp(5);
-        saveState();
-        card.className = "card word-card rate-" + c;
-        if (onChanged) onChanged();
+    const actions = el("div", { class: "word-actions" });
+    ["red", "yellow", "green"].forEach((col) => {
+      const btn = el("button", {
+        type: "button",
+        class: "dot-btn dot-" + col + (rating === col ? " is-selected" : ""),
+        title: col,
+        "aria-label": col,
+        onClick: () => {
+          rateWord(w.id, col);
+          actions.querySelectorAll(".dot-btn").forEach((b) => b.classList.remove("is-selected"));
+          btn.classList.add("is-selected");
+          updateLessonStrengthBadge();
+        }
       });
-      tl.appendChild(b);
+      actions.appendChild(btn);
     });
 
-    actions.appendChild(spBtn);
-    actions.appendChild(slBtn);
-    actions.appendChild(bmBtn);
-    actions.appendChild(cpBtn);
-    actions.appendChild(tl);
-    head.appendChild(left);
-    head.appendChild(actions);
-    card.appendChild(head);
+    if (w.example) {
+      actions.appendChild(el("button", {
+        type: "button",
+        class: "secondary small-btn",
+        text: t("speakExShort"),
+        onClick: () => speakText(w.example)
+      }));
+    }
 
-    const extra = document.createElement("div");
-    extra.className = "word-extra-block";
-    if (state.vis.phonetic && w.phonetic) {
-      const ph = document.createElement("div");
-      ph.className = "word-meta-extra";
-      ph.textContent = w.phonetic;
-      extra.appendChild(ph);
+    if (o.onDelete) {
+      actions.appendChild(el("button", {
+        type: "button",
+        class: "danger icon-only",
+        title: "Delete",
+        "aria-label": "Delete",
+        onClick: o.onDelete
+      }, iconTrash()));
     }
-    if (state.vis.example && w.example) {
-      const exRow = document.createElement("div");
-      exRow.className = "btn-row";
-      const ex = document.createElement("span");
-      ex.className = "small";
-      ex.textContent = w.example;
-      const exBtn = document.createElement("button");
-      exBtn.type = "button";
-      exBtn.className = "secondary small-btn";
-      exBtn.textContent = "نطق المثال";
-      exBtn.addEventListener("click", () => window.VocabAudio.speakWord(w, { example: true }));
-      exRow.appendChild(ex);
-      exRow.appendChild(exBtn);
-      extra.appendChild(exRow);
-    }
-    if (state.vis.exampleAr && w.exampleAr) {
-      const exAr = document.createElement("div");
-      exAr.className = "muted small";
-      exAr.textContent = w.exampleAr;
-      extra.appendChild(exAr);
-    }
-    if (state.vis.root && w.root) {
-      const rt = document.createElement("div");
-      rt.className = "word-meta-extra";
-      rt.textContent = "الجذر: " + w.root;
-      extra.appendChild(rt);
-    }
-    if (state.vis.mnemonic && state.mnemonics[w.id]) {
-      const mn = document.createElement("div");
-      mn.className = "word-meta-extra";
-      mn.textContent = "ربط ذهني: " + state.mnemonics[w.id];
-      extra.appendChild(mn);
-    }
-    card.appendChild(extra);
 
-    const noteBox = document.createElement("div");
-    noteBox.className = "note-box";
-    const noteInp = document.createElement("textarea");
-    noteInp.placeholder = "ملاحظة شخصية أو رابط ذهني...";
-    noteInp.value = state.notes[w.id] || "";
-    noteInp.addEventListener("change", () => {
-      state.notes[w.id] = noteInp.value.trim();
-      saveState();
-    });
-    noteBox.appendChild(noteInp);
-    card.appendChild(noteBox);
-
+    card.appendChild(actions);
     return card;
   }
 
   function renderLessonWords() {
-    const listEl = $("wordsList");
-    if (!listEl) return;
-    listEl.classList.toggle("is-compact", compactMode);
-    listEl.replaceChildren();
-    const q = ($("lessonWordsSearch") ? $("lessonWordsSearch").value : "").trim().toLowerCase();
+    const list = $("wordsList");
+    if (!list) return;
+    list.classList.toggle("is-compact", isCompactMode);
+    list.classList.toggle("is-peek", isPeekMode);
+    list.replaceChildren();
+
+    const q = ($("lessonWordsSearch").value || "").trim().toLowerCase();
     const filtered = currentLessonWords.filter((w) => {
-      if (q && !(w.en.toLowerCase().includes(q) || w.ar.includes(q))) return false;
-      if (activeTagFilter && (state.tags[w.id] || "") !== activeTagFilter) return false;
-      if (activeWordFilter === "unlearned") return !state.learned[w.id];
-      if (activeWordFilter === "bookmarked") return !!state.bookmarks[w.id];
-      if (activeWordFilter === "review") return (state.srs[w.id] || 0) <= Date.now();
-      if (activeWordFilter === "red" || activeWordFilter === "yellow" || activeWordFilter === "green") {
-        return state.ratings[w.id] === activeWordFilter;
+      if (currentTagFilter && !(w.tags || []).includes(currentTagFilter)) return false;
+      if (currentWordFilter === "unlearned" && state.ratings[w.id]) return false;
+      if (currentWordFilter === "bookmarked" && !state.bookmarks[w.id]) return false;
+      if (currentWordFilter === "review") {
+        const s = state.srs[w.id];
+        if (!s || s.dueAt > Date.now()) return false;
+      }
+      if (["red", "yellow", "green"].includes(currentWordFilter) && state.ratings[w.id] !== currentWordFilter) return false;
+      if (q) {
+        const hay = (w.en + " " + w.ar + " " + (w.tags || []).join(" ")).toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
+
     if (!filtered.length) {
-      const empty = document.createElement("div");
-      empty.className = "card muted small";
-      empty.textContent = "لا توجد كلمات مطابقة للفلتر.";
-      listEl.appendChild(empty);
+      list.appendChild(el("div", {
+        class: "card muted small",
+        text: state.lang === "ar" ? "لا توجد كلمات مطابقة للتصفية." : "No matching words."
+      }));
       return;
     }
-    filtered.forEach((w) => listEl.appendChild(createWordCard(w)));
+
+    filtered.forEach((w) => list.appendChild(buildWordCardNode(w, { peekable: isPeekMode })));
   }
 
+  /* Flashcards */
   function renderFlashcard() {
-    const counter = $("fcCounter");
-    if (!fcWords.length) {
-      if (counter) counter.textContent = "0 / 0";
+    const fc = $("flashcardEl");
+    if (!fc) return;
+    fc.classList.toggle("is-flipped", fcFlipped);
+
+    if (!fcDeck.length) {
+      $("fcCounter").textContent = "0 / 0";
+      $("fcWord").textContent = "-";
+      $("fcMeaning").textContent = "-";
       return;
     }
-    const w = fcWords[fcIndex];
-    if (counter) counter.textContent = (fcIndex + 1) + " / " + fcWords.length;
+    if (fcIndex < 0) fcIndex = fcDeck.length - 1;
+    if (fcIndex >= fcDeck.length) fcIndex = 0;
+
+    const w = fcDeck[fcIndex];
+    $("fcCounter").textContent = (fcIndex + 1) + " / " + fcDeck.length;
     $("fcWord").textContent = w.en;
-    $("fcPhonetic").textContent = w.phonetic || "";
-    $("fcMeaning").textContent = w.ar;
-    $("fcExample").textContent = w.example || "";
-    $("fcExampleAr").textContent = w.exampleAr || "";
-    $("fcMnemonic").textContent = state.mnemonics[w.id] || "";
-    const pos = $("fcPos");
-    if (pos) {
-      pos.hidden = !w.pos;
-      pos.textContent = w.pos || "";
+    $("fcPhonetic").textContent = state.vis.phonetic ? (w.phonetic || "") : "";
+    const posEl = $("fcPos");
+    if (posEl) {
+      posEl.hidden = !(state.vis.pos && w.pos);
+      posEl.textContent = w.pos || "";
     }
-    $("flashcardEl").classList.remove("is-flipped");
-    if ($("fcAutoSpeakCheck") && $("fcAutoSpeakCheck").checked) {
-      window.VocabAudio.speakWord(w);
+    $("fcMeaning").textContent = w.ar || "-";
+    $("fcExample").textContent = state.vis.example ? (w.example || "") : "";
+    $("fcExampleAr").textContent = state.vis.exampleAr ? (w.exampleAr || "") : "";
+    $("fcMnemonic").textContent = state.vis.mnemonic ? (w.mnemonic || "") : "";
+
+    const bmBtn = $("fcBookmarkBtn");
+    bmBtn.replaceChildren(iconStar(Boolean(state.bookmarks[w.id])));
+    bmBtn.classList.toggle("is-active-mark", Boolean(state.bookmarks[w.id]));
+
+    if ($("fcAutoSpeakCheck").checked && state.audio.autoplay && !fcFlipped) {
+      speakText(w.en);
     }
+  }
+
+  /* Listening Engine */
+  function getFilteredListenWords(words) {
+    if (!state.audio.onlyUnlearned) return [...words];
+    const sub = words.filter((w) => !state.ratings[w.id] || state.ratings[w.id] === "red" || state.ratings[w.id] === "yellow");
+    return sub.length ? sub : [...words];
+  }
+
+  function prepareListenDeck(words) {
+    listenDeck = [...words];
+    listenIndex = 0;
+    renderListenStage();
   }
 
   function renderListenStage() {
-    const st = window.VocabAudio.getState();
-    const item = st.currentItem || currentLessonWords[0] || null;
-    $("listenCounter").textContent = st.queueLength ? ((st.currentIndex + 1) + " / " + st.queueLength) : ("0 / " + currentLessonWords.length);
-    $("listenWord").textContent = item ? item.en : "—";
-    $("listenPhonetic").textContent = item ? (item.phonetic || "") : "";
-    const showM = $("listenShowMeaningCheck") ? $("listenShowMeaningCheck").checked : true;
-    $("listenMeaning").textContent = item && showM ? item.ar : "";
-    $("listenExample").textContent = item ? (item.example || "") : "";
+    const hasWords = listenDeck.length > 0;
+    $("listenCounter").textContent = hasWords ? ((listenIndex + 1) + " / " + listenDeck.length) : "0 / 0";
+    const w = hasWords ? listenDeck[listenIndex] : null;
+    $("listenWord").textContent = w ? w.en : "-";
+    $("listenPhonetic").textContent = w && state.vis.phonetic ? (w.phonetic || "") : "";
+    $("listenMeaning").textContent = w && state.audio.showMeaning ? (w.ar || "") : "";
+    $("listenExample").textContent = w && state.vis.example ? (w.example || "") : "";
 
-    const sl = $("listenSleepLeft");
-    if (sl) {
-      if (st.sleepLeftSec > 0) {
-        const m = Math.floor(st.sleepLeftSec / 60);
-        const s = String(st.sleepLeftSec % 60).padStart(2, "0");
-        sl.hidden = false;
-        sl.textContent = "المؤقت: " + m + ":" + s;
-      } else {
-        sl.hidden = true;
-      }
+    $("listenPlayIcon").hidden = listenPlaying && !listenPaused;
+    $("listenPauseIcon").hidden = !(listenPlaying && !listenPaused);
+    $("listenPlayLabel").textContent = (listenPlaying && !listenPaused) ? t("pauseBtn") : t("playBtn");
+
+    $("miniPlayIcon").hidden = listenPlaying && !listenPaused;
+    $("miniPauseIcon").hidden = !(listenPlaying && !listenPaused);
+    $("miniPlayerWord").textContent = w ? w.en : "-";
+    $("miniPlayerMeta").textContent = Number(state.audio.rate).toFixed(2) + "x | " + Number(state.audio.interval).toFixed(1) + "s";
+    $("miniPlayer").hidden = !listenPlaying;
+  }
+
+  function clearListenTimers() {
+    if (listenTimerId) {
+      clearTimeout(listenTimerId);
+      listenTimerId = null;
+    }
+  }
+
+  function stopListening() {
+    listenRunToken++;
+    listenPlaying = false;
+    listenPaused = false;
+    clearListenTimers();
+    if (listenSleepTickId) {
+      clearInterval(listenSleepTickId);
+      listenSleepTickId = null;
+    }
+    listenSleepEnd = 0;
+    if ($("listenSleepLeft")) $("listenSleepLeft").hidden = true;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    renderListenStage();
+  }
+
+  async function runListenStep(token) {
+    if (token !== listenRunToken || !listenPlaying || listenPaused || !listenDeck.length) return;
+    if (listenSleepEnd && Date.now() >= listenSleepEnd) {
+      stopListening();
+      showToast(state.lang === "ar" ? "توقف الاستماع بانتهاء مؤقت الإغلاق" : "Sleep timer finished");
+      return;
+    }
+    const w = listenDeck[listenIndex];
+    renderListenStage();
+
+    const reps = Number(state.audio.repeat) || 1;
+    for (let r = 0; r < reps; r++) {
+      if (token !== listenRunToken || !listenPlaying || listenPaused) return;
+      await speakText(w.en);
+      if (r < reps - 1) await new Promise((res) => { listenTimerId = setTimeout(res, 450); });
+    }
+    if (token !== listenRunToken || !listenPlaying || listenPaused) return;
+
+    if (state.audio.seq === "word-example" && w.example) {
+      await new Promise((res) => { listenTimerId = setTimeout(res, 650); });
+      if (token !== listenRunToken || !listenPlaying || listenPaused) return;
+      await speakText(w.example);
     }
 
-    const playIcon = $("listenPlayIcon");
-    const pauseIcon = $("listenPauseIcon");
-    const playLbl = $("listenPlayLabel");
-    const active = st.playing && !st.paused;
-    if (playIcon) playIcon.hidden = active;
-    if (pauseIcon) pauseIcon.hidden = !active;
-    if (playLbl) playLbl.textContent = active ? "إيقاف مؤقت" : "تشغيل";
+    if (token !== listenRunToken || !listenPlaying || listenPaused) return;
+    const waitMs = Math.max(800, Number(state.audio.interval || 2) * 1000);
+    listenTimerId = setTimeout(() => {
+      if (token !== listenRunToken || !listenPlaying || listenPaused) return;
+      listenIndex = (listenIndex + 1) % listenDeck.length;
+      runListenStep(token);
+    }, waitMs);
+  }
 
-    const mp = $("miniPlayer");
-    if (mp) {
-      mp.hidden = !st.playing;
-      if (item) $("miniPlayerWord").textContent = item.en + " - " + item.ar;
-      $("miniPlayerMeta").textContent = st.settings.rate.toFixed(2) + "x • " + st.settings.interval.toFixed(1) + "s";
-      if ($("miniPlayIcon")) $("miniPlayIcon").hidden = active;
-      if ($("miniPauseIcon")) $("miniPauseIcon").hidden = !active;
+  function startOrToggleListening() {
+    if (!listenDeck.length) {
+      showToast(state.lang === "ar" ? "لا توجد كلمات للاستماع" : "No words to play", "warning");
+      return;
     }
+    if (listenPlaying && !listenPaused) {
+      listenPaused = true;
+      listenRunToken++;
+      clearListenTimers();
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      renderListenStage();
+      return;
+    }
+    listenPlaying = true;
+    listenPaused = false;
+    const sleepMin = Number(state.audio.sleep) || 0;
+    if (sleepMin > 0 && !listenSleepEnd) {
+      listenSleepEnd = Date.now() + sleepMin * 60000;
+      if (listenSleepTickId) clearInterval(listenSleepTickId);
+      listenSleepTickId = setInterval(() => {
+        const left = Math.max(0, listenSleepEnd - Date.now());
+        if (left <= 0) { stopListening(); return; }
+        const badge = $("listenSleepLeft");
+        if (badge) {
+          badge.hidden = false;
+          const m = Math.floor(left / 60000);
+          const s = Math.floor((left % 60000) / 1000);
+          badge.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+      }, 1000);
+    }
+    listenRunToken++;
+    runListenStep(listenRunToken);
+  }
+
+  /* Collections, Custom Words & Confusing Words */
+  function getCollectionSource(type) {
+    if (type === "bookmarks") {
+      return {
+        title: state.lang === "ar" ? "المحفوظات" : "Bookmarks",
+        sub: state.lang === "ar" ? "كل الكلمات التي وضعت عليها نجمة." : "All bookmarked words.",
+        words: Object.keys(state.bookmarks).map((id) => wordMap[id]).filter(Boolean)
+      };
+    }
+    if (type === "mistakes") {
+      return {
+        title: state.lang === "ar" ? "سجل الأخطاء" : "Mistakes Log",
+        sub: state.lang === "ar" ? "الكلمات التي أخطأت فيها أثناء الاختبارات." : "Words missed during quizzes.",
+        words: Object.entries(state.mistakes)
+          .filter(([, c]) => c > 0)
+          .sort((a, b) => b[1] - a[1])
+          .map(([id]) => wordMap[id])
+          .filter(Boolean)
+      };
+    }
+    if (type === "srs") {
+      const now = Date.now();
+      return {
+        title: state.lang === "ar" ? "مراجعة (SRS)" : "SRS Review Queue",
+        sub: state.lang === "ar" ? "كلمات حان موعد مراجعتها اليوم." : "Words due for review now.",
+        words: Object.entries(state.srs)
+          .filter(([, s]) => s && s.dueAt <= now)
+          .map(([id]) => wordMap[id])
+          .filter(Boolean)
+      };
+    }
+    return { title: "", sub: "", words: [] };
+  }
+
+  function openCollection(type, skipHash) {
+    currentCollectionType = type;
+    currentCollectionTag = "";
+    const src = getCollectionSource(type);
+    currentCollectionWords = src.words;
+    $("collectionTitle").textContent = src.title;
+    $("collectionSub").textContent = src.sub + " (" + src.words.length + ")";
+    $("collectionClearMistakesBtn").hidden = type !== "mistakes";
+    renderCollectionWords();
+    showView("collection", skipHash);
+  }
+
+  function renderCollectionWords() {
+    const tagsRow = $("collectionTagsRow");
+    const list = $("collectionWordsList");
+    tagsRow.replaceChildren();
+    list.replaceChildren();
+    list.classList.toggle("is-compact", currentCollectionCompact);
+
+    const tags = new Set();
+    currentCollectionWords.forEach((w) => (w.tags || []).forEach((tg) => tags.add(tg)));
+    if (tags.size) {
+      tagsRow.appendChild(el("button", {
+        type: "button",
+        class: "filter-pill" + (!currentCollectionTag ? " is-active" : ""),
+        text: t("filterAll"),
+        onClick: () => { currentCollectionTag = ""; renderCollectionWords(); }
+      }));
+      tags.forEach((tg) => {
+        tagsRow.appendChild(el("button", {
+          type: "button",
+          class: "filter-pill" + (currentCollectionTag === tg ? " is-active" : ""),
+          text: tg,
+          onClick: () => { currentCollectionTag = tg; renderCollectionWords(); }
+        }));
+      });
+    }
+
+    const filtered = currentCollectionTag
+      ? currentCollectionWords.filter((w) => (w.tags || []).includes(currentCollectionTag))
+      : currentCollectionWords;
+
+    if (!filtered.length) {
+      list.appendChild(el("div", {
+        class: "card muted small",
+        text: state.lang === "ar" ? "القائمة فارغة حالياً." : "This list is empty."
+      }));
+      return;
+    }
+    filtered.forEach((w) => list.appendChild(buildWordCardNode(w)));
+  }
+
+  function openCustomWords(skipHash) {
+    renderCustomWordsList();
+    showView("custom", skipHash);
+  }
+
+  function renderCustomWordsList() {
+    const list = $("cwList");
+    if (!list) return;
+    list.replaceChildren();
+    if (!state.customWords.length) {
+      list.appendChild(el("div", {
+        class: "card muted small",
+        text: state.lang === "ar" ? "لم تضف أي كلمة مخصصة بعد." : "No custom words added yet."
+      }));
+      return;
+    }
+    state.customWords.forEach((cw, idx) => {
+      list.appendChild(buildWordCardNode(cw, {
+        onDelete: () => {
+          state.customWords.splice(idx, 1);
+          saveState();
+          rebuildWordIndex();
+          renderCustomWordsList();
+          renderStats();
+        }
+      }));
+    });
+  }
+
+  function openConfusingWords(skipHash) {
+    const grid = $("confusingList");
+    grid.replaceChildren();
+    CONFUSING_WORDS.forEach((item) => {
+      const parts = item.pair.split("/").map((p) => p.trim());
+      grid.appendChild(el("div", { class: "card" }, [
+        el("div", { class: "section-head", style: "margin-bottom:6px;" }, [
+          el("strong", { dir: "ltr", text: item.pair }),
+          el("div", { class: "btn-row", style: "gap:4px;" }, parts.map((p) => el("button", {
+            type: "button",
+            class: "secondary small-btn",
+            text: p,
+            onClick: () => speakText(p)
+          })))
+        ]),
+        el("div", { style: "color:var(--secondary); font-weight:700; margin-bottom:6px;", text: item.ar }),
+        el("div", { class: "muted small", dir: "ltr", text: item.ex1 }),
+        el("div", { class: "muted small", dir: "ltr", text: item.ex2 })
+      ]));
+    });
+    showView("confusing", skipHash);
+  }
+
+  /* Mini-Games & Quizzes */
+  function stopActiveGames() {
+    if (activeGameTimerId) { clearTimeout(activeGameTimerId); activeGameTimerId = null; }
+    if (activeGameIntervalId) { clearInterval(activeGameIntervalId); activeGameIntervalId = null; }
+  }
+
+  function getGamePool(baseWords, filterVal) {
+    const valid = baseWords.filter((w) => w && w.en && w.ar);
+    if (filterVal === "hard") {
+      const hard = valid.filter((w) => !state.ratings[w.id] || state.ratings[w.id] === "red" || state.ratings[w.id] === "yellow");
+      if (hard.length >= 2) return hard;
+    }
+    return valid;
   }
 
   function shuffleArr(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      [copy[i], copy[j]] = [copy[j], copy[i]];
     }
-    return a;
+    return copy;
   }
 
-  function exportAnkiCsv(words, filename) {
-    if (!words.length) {
-      showToast("لا توجد كلمات للتصدير.", "warning");
-      return;
+  function recordQuizOutcome(word, isCorrect) {
+    state.quizStats.total++;
+    if (isCorrect) {
+      state.quizStats.correct++;
+      bumpDailyActivity(1);
+    } else {
+      state.mistakes[word.id] = (state.mistakes[word.id] || 0) + 1;
+      state.srs[word.id] = { interval: 0, reps: 0, dueAt: Date.now() };
     }
-    const esc = (s) => '"' + String(s || "").replace(/"/g, '""') + '"';
-    const rows = words.map((w) => [esc(w.en), esc(w.ar + (w.example ? "\n" + w.example : ""))].join(","));
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = filename || "vocabulary-anki.csv";
-    a.click();
-    window.VocabSync.logActivity("export_anki", words.length + " words");
-    showToast("تم تصدير ملف Anki CSV", "success");
+    saveState();
+    renderStats();
+    renderAnalytics();
+    renderShareCard();
   }
 
-  function startQuiz(arenaId, words, count, mode) {
+  function startGame(arenaId, words, mode, count) {
+    stopActiveGames();
     const arena = $(arenaId);
     if (!arena) return;
-    if (speedTimerId) { clearInterval(speedTimerId); speedTimerId = null; }
-    if (matchTimerId) { clearInterval(matchTimerId); matchTimerId = null; }
-    const pool = shuffleArr(words).slice(0, Math.max(1, count));
+    arena.replaceChildren();
+
+    const pool = words.filter((w) => w && w.en && w.ar);
     if (pool.length < 2) {
-      arena.replaceChildren();
-      const c = document.createElement("div");
-      c.className = "card muted small";
-      c.textContent = "تحتاج كلمتين على الأقل لبدء الاختبار.";
-      arena.appendChild(c);
+      arena.appendChild(el("div", {
+        class: "game-card muted small",
+        text: state.lang === "ar" ? "تحتاج كلمتين على الأقل لبدء الاختبار." : "Need at least 2 words to start."
+      }));
       return;
     }
-    let idx = 0, score = 0;
 
-    function renderQ() {
-      arena.replaceChildren();
-      if (idx >= pool.length) {
-        const done = document.createElement("div");
-        done.className = "card";
-        const h = document.createElement("h3");
-        h.textContent = "انتهى الاختبار: " + score + " / " + pool.length;
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "accent small-btn";
-        b.textContent = "إعادة";
-        b.addEventListener("click", () => startQuiz(arenaId, words, count, mode));
-        done.appendChild(h);
-        done.appendChild(b);
-        arena.appendChild(done);
-        addXp(score * 10);
-        return;
-      }
-      const w = pool[idx];
-      const box = document.createElement("div");
-      box.className = "card";
-      const top = document.createElement("div");
-      top.className = "section-head";
-      const c = document.createElement("span");
-      c.className = "level-pill";
-      c.textContent = (idx + 1) + " / " + pool.length;
-      top.appendChild(c);
+    if (mode === "match") {
+      renderMatchGame(arena, pool);
+      return;
+    }
 
-      let tSpan = null;
+    const totalQ = Math.min(count || 5, pool.length);
+    const questions = shuffleArr(pool).slice(0, totalQ);
+    let idx = 0;
+    let score = 0;
+
+    function finishGame() {
+      stopActiveGames();
+      const pct = Math.round((score / totalQ) * 100);
+      if (pct >= 80) launchConfetti();
+      arena.replaceChildren(el("div", { class: "game-card", style: "text-align:center;" }, [
+        el("h3", { text: state.lang === "ar" ? "انتهى التدريب" : "Practice Complete" }),
+        el("div", { style: "font-size:2rem; font-weight:800; color:var(--secondary); margin:8px 0;", dir: "ltr", text: score + " / " + totalQ + " (" + pct + "%)" }),
+        el("div", { class: "btn-row", style: "justify-content:center;" }, [
+          el("button", { type: "button", class: "accent small-btn", text: state.lang === "ar" ? "إعادة" : "Retry", onClick: () => startGame(arenaId, words, mode, count) }),
+          el("button", { type: "button", class: "secondary small-btn", text: state.lang === "ar" ? "إغلاق" : "Close", onClick: () => arena.replaceChildren() })
+        ])
+      ]));
+    }
+
+    function renderQuestion() {
+      stopActiveGames();
+      if (idx >= questions.length) { finishGame(); return; }
+      const target = questions[idx];
+      let answered = false;
+
+      const card = el("div", { class: "game-card" });
+      card.appendChild(el("div", { class: "section-head", style: "margin-bottom:8px;" }, [
+        el("span", { class: "level-pill", dir: "ltr", text: (idx + 1) + " / " + totalQ }),
+        el("button", { type: "button", class: "ghost small-btn", text: state.lang === "ar" ? "إغلاق" : "Close", onClick: () => { stopActiveGames(); arena.replaceChildren(); } })
+      ]));
+
+      let speedFill = null;
       if (mode === "speed") {
-        let left = 5;
-        tSpan = document.createElement("span");
-        tSpan.className = "level-pill sec";
-        tSpan.textContent = left + "s";
-        top.appendChild(tSpan);
-        speedTimerId = setInterval(() => {
-          left -= 1;
-          if (tSpan) tSpan.textContent = left + "s";
-          if (left <= 0) {
-            clearInterval(speedTimerId);
-            idx += 1;
-            renderQ();
+        speedFill = el("div", { style: "width:100%;" });
+        card.appendChild(el("div", { class: "speed-bar" }, [speedFill]));
+        let leftMs = 5000;
+        activeGameIntervalId = setInterval(() => {
+          leftMs -= 100;
+          if (speedFill) speedFill.style.width = Math.max(0, (leftMs / 5000) * 100) + "%";
+          if (leftMs <= 0 && !answered) {
+            answered = true;
+            stopActiveGames();
+            recordQuizOutcome(target, false);
+            idx++;
+            activeGameTimerId = setTimeout(renderQuestion, 600);
           }
-        }, 1000);
-      }
-
-      const prompt = document.createElement("h2");
-      prompt.style.margin = "8px 0";
-      if (mode === "reverse") {
-        prompt.textContent = w.ar;
-      } else if (mode === "audio") {
-        prompt.textContent = "استمع واختر المعنى الصحيح";
-        window.VocabAudio.speakWord(w);
-      } else if (mode === "fill" && w.example) {
-        const re = new RegExp(w.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
-        prompt.textContent = w.example.replace(re, "______");
-      } else {
-        prompt.textContent = w.en;
-      }
-
-      box.appendChild(top);
-      box.appendChild(prompt);
-
-      if (mode === "audio") {
-        const sp = document.createElement("button");
-        sp.type = "button";
-        sp.className = "secondary small-btn";
-        sp.textContent = "إعادة النطق";
-        sp.addEventListener("click", () => window.VocabAudio.speakWord(w));
-        box.appendChild(sp);
+        }, 100);
       }
 
       if (mode === "spell") {
-        window.VocabAudio.speakWord(w);
-        const inp = document.createElement("input");
-        inp.type = "text";
-        inp.placeholder = "اكتب الكلمة بالإنجليزية...";
-        inp.style.marginTop = "10px";
-        const chk = document.createElement("button");
-        chk.type = "button";
-        chk.className = "accent";
-        chk.style.marginTop = "10px";
-        chk.textContent = "تحقق";
-        chk.addEventListener("click", () => {
-          const ok = inp.value.trim().toLowerCase() === w.en.toLowerCase();
-          state.quizStats.total += 1;
-          if (ok) { score += 1; state.quizStats.correct += 1; showToast("إجابة صحيحة", "success"); }
-          else { state.mistakes[w.id] = (state.mistakes[w.id] || 0) + 1; showToast("الصحيح: " + w.en, "error"); }
-          saveState();
-          idx += 1;
-          setTimeout(renderQ, 650);
+        card.appendChild(el("div", { class: "muted small", text: state.lang === "ar" ? "استمع واكتب الكلمة الإنجليزية:" : "Listen and type the English word:" }));
+        card.appendChild(el("div", { class: "btn-row", style: "margin:8px 0;" }, [
+          el("button", { type: "button", class: "accent small-btn", text: state.lang === "ar" ? "تشغيل الصوت" : "Play Audio", onClick: () => speakText(target.en) }),
+          el("button", { type: "button", class: "secondary small-btn", text: "0.6x", onClick: () => speakText(target.en, { rate: 0.6 }) }),
+          el("span", { class: "muted small", text: target.ar })
+        ]));
+        const input = el("input", { type: "text", dir: "ltr", placeholder: "Type here..." });
+        const msg = el("div", { class: "status-msg" });
+        const checkBtn = el("button", {
+          type: "button",
+          class: "small-btn",
+          style: "margin-top:8px;",
+          text: state.lang === "ar" ? "تحقق" : "Check",
+          onClick: () => {
+            if (answered) return;
+            answered = true;
+            const ok = input.value.trim().toLowerCase() === target.en.toLowerCase();
+            recordQuizOutcome(target, ok);
+            if (ok) { score++; msg.className = "status-msg ok"; msg.textContent = state.lang === "ar" ? "إجابة صحيحة" : "Correct"; }
+            else { msg.className = "status-msg error"; msg.textContent = (state.lang === "ar" ? "الصواب: " : "Answer: ") + target.en; }
+            idx++;
+            activeGameTimerId = setTimeout(renderQuestion, 1100);
+          }
         });
-        box.appendChild(inp);
-        box.appendChild(chk);
-      } else {
-        const distractors = shuffleArr(words.filter((x) => x.id !== w.id)).slice(0, 3);
-        const opts = shuffleArr([w].concat(distractors));
-        const grid = document.createElement("div");
-        grid.className = "quiz-options";
-        opts.forEach((opt) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "secondary quiz-opt";
-          b.textContent = (mode === "reverse" || mode === "fill") ? opt.en : opt.ar;
-          b.addEventListener("click", () => {
-            if (speedTimerId) { clearInterval(speedTimerId); speedTimerId = null; }
-            const ok = opt.id === w.id;
-            state.quizStats.total += 1;
-            if (ok) {
-              score += 1;
-              state.quizStats.correct += 1;
-              b.classList.add("is-correct");
-            } else {
-              state.mistakes[w.id] = (state.mistakes[w.id] || 0) + 1;
-              b.classList.add("is-wrong");
-            }
-            addDailyActivity(1);
-            saveState();
-            idx += 1;
-            setTimeout(renderQ, 550);
-          });
-          grid.appendChild(b);
-        });
-        box.appendChild(grid);
+        input.addEventListener("keydown", (e) => { if (e.key === "Enter") checkBtn.click(); });
+        card.appendChild(input);
+        card.appendChild(checkBtn);
+        card.appendChild(msg);
+        arena.replaceChildren(card);
+        speakText(target.en);
+        setTimeout(() => input.focus(), 50);
+        return;
       }
-      arena.appendChild(box);
+
+      if (mode === "audio") {
+        card.appendChild(el("div", { class: "btn-row", style: "margin-bottom:8px;" }, [
+          el("button", { type: "button", class: "accent small-btn", text: state.lang === "ar" ? "إعادة النطق" : "Replay Audio", onClick: () => speakText(target.en) }),
+          el("button", { type: "button", class: "secondary small-btn", text: "0.6x", onClick: () => speakText(target.en, { rate: 0.6 }) })
+        ]));
+        speakText(target.en);
+      } else if (mode === "reverse") {
+        card.appendChild(el("h3", { style: "color:var(--secondary); margin:6px 0;", text: target.ar }));
+      } else if (mode === "fill" && target.example) {
+        const rx = new RegExp(target.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
+        const masked = rx.test(target.example) ? target.example.replace(rx, "______") : (target.example + " (______ )");
+        card.appendChild(el("div", { dir: "ltr", style: "font-size:1.12rem; font-weight:700; margin:6px 0;", text: masked }));
+        if (target.ar) card.appendChild(el("div", { class: "muted small", text: target.ar }));
+      } else {
+        card.appendChild(el("div", { class: "btn-row", style: "margin:4px 0;" }, [
+          el("h3", { dir: "ltr", style: "margin:0; font-size:1.5rem;", text: target.en }),
+          el("button", { type: "button", class: "secondary icon-only", "aria-label": "Speak", onClick: () => speakText(target.en) }, iconSpeaker(false))
+        ]));
+      }
+
+      const distractors = shuffleArr(pool.filter((w) => w.id !== target.id)).slice(0, 3);
+      const options = shuffleArr([target, ...distractors]);
+      const useEnOpts = mode === "reverse" || mode === "fill";
+      const optsWrap = el("div", { class: "quiz-options" });
+
+      options.forEach((opt) => {
+        const btn = el("button", {
+          type: "button",
+          class: "quiz-opt",
+          dir: useEnOpts ? "ltr" : "auto",
+          text: useEnOpts ? opt.en : opt.ar,
+          onClick: () => {
+            if (answered) return;
+            answered = true;
+            stopActiveGames();
+            const ok = opt.id === target.id;
+            recordQuizOutcome(target, ok);
+            if (ok) { score++; btn.classList.add("is-correct"); }
+            else {
+              btn.classList.add("is-wrong");
+              optsWrap.querySelectorAll(".quiz-opt").forEach((b) => {
+                if (b.textContent === (useEnOpts ? target.en : target.ar)) b.classList.add("is-correct");
+              });
+            }
+            optsWrap.querySelectorAll(".quiz-opt").forEach((b) => { b.disabled = true; });
+            idx++;
+            activeGameTimerId = setTimeout(renderQuestion, 850);
+          }
+        });
+        optsWrap.appendChild(btn);
+      });
+      card.appendChild(optsWrap);
+      arena.replaceChildren(card);
     }
-    renderQ();
+
+    renderQuestion();
   }
 
-  function startMatchGame(arenaId, words) {
-    const arena = $(arenaId);
-    if (!arena) return;
-    if (matchTimerId) { clearInterval(matchTimerId); matchTimerId = null; }
-    const pool = shuffleArr(words).slice(0, 4);
-    if (pool.length < 2) return;
-    const tiles = shuffleArr(
-      pool.map((w) => ({ id: w.id, text: w.en, side: "en" }))
-        .concat(pool.map((w) => ({ id: w.id, text: w.ar, side: "ar" })))
-    );
-    let selected = null, matched = 0, left = 30;
-    arena.replaceChildren();
-    const card = document.createElement("div");
-    card.className = "card";
-    const head = document.createElement("div");
-    head.className = "section-head";
-    const tm = document.createElement("span");
-    tm.className = "level-pill sec";
-    tm.textContent = left + "s";
-    const title = document.createElement("strong");
-    title.textContent = "لعبة المطابقة";
-    head.appendChild(title);
-    head.appendChild(tm);
-    const grid = document.createElement("div");
-    grid.className = "match-grid";
-    matchTimerId = setInterval(() => {
-      left -= 1;
-      tm.textContent = left + "s";
-      if (left <= 0) { clearInterval(matchTimerId); showToast("انتهى الوقت", "warning"); }
-    }, 1000);
-    tiles.forEach((tile) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "match-tile";
-      b.textContent = tile.text;
-      b.addEventListener("click", () => {
-        if (b.classList.contains("is-matched")) return;
-        if (!selected) {
-          selected = { tile, el: b };
-          b.classList.add("is-selected");
-        } else if (selected.el === b) {
-          b.classList.remove("is-selected");
-          selected = null;
-        } else {
-          if (selected.tile.id === tile.id && selected.tile.side !== tile.side) {
-            b.classList.add("is-matched");
-            selected.el.classList.add("is-matched");
-            matched += 1;
-            addXp(10);
-            if (matched >= pool.length) {
-              clearInterval(matchTimerId);
-              showToast("ممتاز! أكملت المطابقة", "success");
-            }
-          } else {
-            b.classList.add("is-error");
-            const prev = selected.el;
-            prev.classList.add("is-error");
-            setTimeout(() => { b.classList.remove("is-error"); prev.classList.remove("is-error"); }, 350);
+  function renderMatchGame(arena, pool) {
+    const sample = shuffleArr(pool).slice(0, Math.min(4, pool.length));
+    let timeLeft = 30;
+    let matched = 0;
+    let firstSel = null;
+
+    const timerPill = el("span", { class: "level-pill sec", dir: "ltr", text: timeLeft + "s" });
+    const grid = el("div", { class: "match-grid" });
+
+    const leftTiles = shuffleArr(sample.map((w) => ({ id: w.id, text: w.en, side: "en" })));
+    const rightTiles = shuffleArr(sample.map((w) => ({ id: w.id, text: w.ar, side: "ar" })));
+    const combined = [];
+    for (let i = 0; i < sample.length; i++) {
+      combined.push(leftTiles[i], rightTiles[i]);
+    }
+
+    const doneView = (won) => {
+      stopActiveGames();
+      if (won) launchConfetti();
+      arena.replaceChildren(el("div", { class: "game-card", style: "text-align:center;" }, [
+        el("h3", { text: won ? (state.lang === "ar" ? "أحسنت، طابقت الكل" : "All matched") : (state.lang === "ar" ? "انتهى الوقت" : "Time up") }),
+        el("button", { type: "button", class: "accent small-btn", text: state.lang === "ar" ? "إلعب مجدداً" : "Play again", onClick: () => renderMatchGame(arena, pool) })
+      ]));
+    };
+
+    combined.forEach((tile) => {
+      const btn = el("button", {
+        type: "button",
+        class: "match-tile",
+        dir: tile.side === "en" ? "ltr" : "auto",
+        text: tile.text,
+        onClick: () => {
+          if (btn.classList.contains("is-matched")) return;
+          if (tile.side === "en") speakText(tile.text);
+          if (!firstSel) {
+            firstSel = { tile, btn };
+            btn.classList.add("is-selected");
+            return;
           }
-          selected.el.classList.remove("is-selected");
-          selected = null;
+          if (firstSel.btn === btn) {
+            btn.classList.remove("is-selected");
+            firstSel = null;
+            return;
+          }
+          if (firstSel.tile.id === tile.id && firstSel.tile.side !== tile.side) {
+            firstSel.btn.classList.remove("is-selected");
+            firstSel.btn.classList.add("is-matched");
+            btn.classList.add("is-matched");
+            firstSel = null;
+            matched++;
+            bumpDailyActivity(1);
+            if (matched === sample.length) doneView(true);
+          } else {
+            const prevBtn = firstSel.btn;
+            prevBtn.classList.remove("is-selected");
+            prevBtn.classList.add("is-wrong");
+            btn.classList.add("is-wrong");
+            firstSel = null;
+            setTimeout(() => {
+              prevBtn.classList.remove("is-wrong");
+              btn.classList.remove("is-wrong");
+            }, 380);
+          }
         }
       });
-      grid.appendChild(b);
+      grid.appendChild(btn);
     });
-    card.appendChild(head);
-    card.appendChild(grid);
-    arena.appendChild(card);
+
+    arena.replaceChildren(el("div", { class: "game-card" }, [
+      el("div", { class: "section-head" }, [
+        el("strong", { text: state.lang === "ar" ? "طابق كل كلمة بمعناها" : "Match pairs" }),
+        el("div", { class: "btn-row" }, [
+          timerPill,
+          el("button", { type: "button", class: "ghost small-btn", text: state.lang === "ar" ? "إغلاق" : "Close", onClick: () => { stopActiveGames(); arena.replaceChildren(); } })
+        ])
+      ]),
+      grid
+    ]));
+
+    activeGameIntervalId = setInterval(() => {
+      timeLeft--;
+      timerPill.textContent = timeLeft + "s";
+      if (timeLeft <= 0) doneView(false);
+    }, 1000);
   }
 
-  function openCollection(mode) {
-    collectionMode = mode;
-    if (mode === "bookmarks") {
-      collectionWords = allWordsFlat.filter((w) => state.bookmarks[w.id]);
-      $("collectionTitle").textContent = "المحفوظات";
-      $("collectionClearMistakesBtn").hidden = true;
-    } else if (mode === "srs") {
-      collectionWords = allWordsFlat.filter((w) => (state.srs[w.id] || 0) <= Date.now()).slice(0, 30);
-      $("collectionTitle").textContent = "مراجعة التكرار المتباعد (SRS)";
-      $("collectionClearMistakesBtn").hidden = true;
-    } else if (mode === "quick") {
-      collectionWords = allWordsFlat.slice(0, 3);
-      $("collectionTitle").textContent = "وضع الدقيقة الواحدة (3 كلمات)";
-      $("collectionClearMistakesBtn").hidden = true;
+  /* Study Timer / Pomodoro */
+  function formatSec(s) {
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+  }
+
+  function resetStudyTimer() {
+    if (studyTimerId) { clearInterval(studyTimerId); studyTimerId = null; }
+    studyTimerRunning = false;
+    studyTimerPomodoro = false;
+    studyTimerSec = 0;
+    $("studyTimerDisplay").textContent = "00:00";
+    $("timerPlayIcon").hidden = false;
+    $("timerPauseIcon").hidden = true;
+  }
+
+  function toggleStudyTimer() {
+    if (studyTimerRunning) {
+      studyTimerRunning = false;
+      clearInterval(studyTimerId);
+      studyTimerId = null;
     } else {
-      collectionWords = allWordsFlat.filter((w) => (state.mistakes[w.id] || 0) > 0);
-      $("collectionTitle").textContent = "سجل الأخطاء الذكي";
-      $("collectionClearMistakesBtn").hidden = false;
+      studyTimerRunning = true;
+      studyTimerId = setInterval(() => {
+        if (studyTimerPomodoro) {
+          studyTimerSec = Math.max(0, studyTimerSec - 1);
+          if (studyTimerSec === 0) {
+            toggleStudyTimer();
+            showToast(state.lang === "ar" ? "انتهت جلسة البومودورو" : "Pomodoro finished");
+          }
+        } else {
+          studyTimerSec++;
+        }
+        $("studyTimerDisplay").textContent = formatSec(studyTimerSec);
+      }, 1000);
     }
-    $("collectionSub").textContent = collectionWords.length + " كلمة";
-    renderCollectionList();
-    showSection("collectionView");
+    $("timerPlayIcon").hidden = studyTimerRunning;
+    $("timerPauseIcon").hidden = !studyTimerRunning;
   }
 
-  function renderCollectionList() {
-    const el = $("collectionWordsList");
-    if (!el) return;
-    el.classList.toggle("is-compact", compactMode);
-    el.replaceChildren();
-    if (!collectionWords.length) {
-      const m = document.createElement("div");
-      m.className = "card muted small";
-      m.textContent = "القائمة فارغة حالياً.";
-      el.appendChild(m);
-      return;
-    }
-    collectionWords.forEach((w) => el.appendChild(createWordCard(w, renderCollectionList)));
+  /* Share Card Canvas (FIXED LTR DIRECTION) */
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
   }
 
-  function renderCustomWords() {
-    const el = $("cwList");
-    if (!el) return;
-    el.replaceChildren();
-    (state.customWords || []).forEach((w, idx) => {
-      const card = createWordCard(normalizeWord(w, "MY", "custom", idx));
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "danger small-btn";
-      del.appendChild(iconTrash());
-      const sp = document.createElement("span");
-      sp.textContent = "حذف";
-      del.appendChild(sp);
-      del.addEventListener("click", () => {
-        state.customWords.splice(idx, 1);
-        saveState();
-        loadData().then(renderCustomWords);
-      });
-      card.appendChild(del);
-      el.appendChild(card);
-    });
-  }
-
-  function renderConfusing() {
-    const el = $("confusingList");
-    if (!el) return;
-    el.replaceChildren();
-    CONFUSING_PAIRS.forEach((c) => {
-      const card = document.createElement("div");
-      card.className = "card";
-      const h = document.createElement("h3");
-      h.style.margin = "0 0 6px";
-      h.textContent = c.pair;
-      const n = document.createElement("p");
-      n.className = "small";
-      n.style.margin = "0 0 6px";
-      n.textContent = c.noteAr;
-      const ex = document.createElement("div");
-      ex.className = "muted small";
-      ex.textContent = c.ex;
-      card.appendChild(h);
-      card.appendChild(n);
-      card.appendChild(ex);
-      el.appendChild(card);
-    });
-  }
-
-  function renderShareCanvas() {
+  function renderShareCard() {
     const canvas = $("shareCanvas");
-    if (!canvas) return;
+    if (!canvas || !canvas.getContext) return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = state.secondaryColor || "#10b981";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 46px system-ui, sans-serif";
-    ctx.fillText("vocabulary", 64, 100);
-    ctx.font = "28px system-ui, sans-serif";
-    ctx.fillStyle = "#a3a3a3";
-    ctx.fillText(state.profile.name || "Learner", 64, 152);
-    ctx.fillStyle = state.secondaryColor || "#10b981";
-    ctx.font = "bold 42px system-ui, sans-serif";
-    ctx.fillText("Streak: " + computeStreak() + " days", 64, 245);
-    ctx.fillText("XP: " + (state.xp || 0), 64, 305);
-    ctx.fillText("Learned: " + Object.keys(state.learned).length + " words", 64, 365);
-  }
+    const W = canvas.width;
+    const H = canvas.height;
+    const accent = normalizeHex(state.colors.secondary) || "#10B981";
+    const lp = getCurrentLevelProgress();
+    const learned = getTotalLearnedWords();
+    const streak = getActiveStreak();
+    const acc = state.quizStats.total > 0 ? Math.round((state.quizStats.correct / state.quizStats.total) * 100) + "%" : "-";
 
-  function renderActivityLog() {
-    const el = $("activityLogList");
-    if (!el) return;
-    el.replaceChildren();
-    const list = window.VocabSync.getActivityLog();
-    if (!list.length) {
-      const m = document.createElement("div");
-      m.className = "muted small";
-      m.textContent = "لا توجد أحداث مسجلة.";
-      el.appendChild(m);
-      return;
-    }
-    list.forEach((entry) => {
-      const row = document.createElement("div");
-      row.className = "log-row";
-      const a = document.createElement("strong");
-      a.textContent = entry.action + (entry.detail ? " - " + entry.detail : "");
-      const t = document.createElement("span");
-      t.className = "muted";
-      t.textContent = new Date(entry.time).toLocaleString();
-      row.appendChild(a);
-      row.appendChild(t);
-      el.appendChild(row);
-    });
-  }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // Explicitly enforce LTR so English metrics are never clipped in RTL pages
+    ctx.direction = "ltr";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
 
-  function bindColorControls(prefix, stateKey) {
-    const pk = $(prefix + "Picker");
-    const hx = $(prefix + "HexInput");
-    const rEl = $(prefix + "RInput");
-    const gEl = $(prefix + "GInput");
-    const bEl = $(prefix + "BInput");
-    if (pk) pk.addEventListener("input", () => { state[stateKey] = pk.value; saveState(); applyColors(); });
-    if (hx) hx.addEventListener("input", () => {
-      const v = hx.value.trim();
-      const norm = v.startsWith("#") ? v : "#" + v;
-      if (/^#[0-9a-fA-F]{6}$/.test(norm)) {
-        state[stateKey] = norm.toLowerCase();
-        saveState();
-        applyColors();
-      }
-    });
-    [rEl, gEl, bEl].forEach((inp) => {
-      if (!inp) return;
-      inp.addEventListener("input", () => {
-        state[stateKey] = rgbToHex(rEl.value, gEl.value, bEl.value);
-        saveState();
-        applyColors();
-      });
-    });
-  }
+    ctx.fillStyle = "#09090B";
+    ctx.fillRect(0, 0, W, H);
 
-  function initColorPresets() {
-    const row = $("colorPresetsRow");
-    if (!row) return;
-    row.replaceChildren();
-    COLOR_PRESETS.forEach((p) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "preset-btn";
-      const dot = document.createElement("span");
-      dot.className = "preset-dot";
-      dot.style.background = p.secondary;
-      const lbl = document.createElement("span");
-      lbl.textContent = p.label;
-      b.appendChild(dot);
-      b.appendChild(lbl);
-      b.addEventListener("click", () => {
-        state.primaryColor = p.primary;
-        state.secondaryColor = p.secondary;
-        saveState();
-        applyColors();
-      });
-      row.appendChild(b);
-    });
-  }
+    // Outer accent frame
+    drawRoundedRect(ctx, 22, 22, W - 44, H - 44, 22);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    ctx.stroke();
 
-  function populateVoiceMenu() {
-    const menu = $("voiceMenu");
-    const triggerLabel = $("voiceTriggerLabel");
-    if (!menu || !triggerLabel) return;
-    const list = window.VocabAudio.getFilteredVoices();
-    const cur = window.VocabAudio.getSettings().voiceURI;
-    menu.replaceChildren();
-    if (!list.length) {
-      triggerLabel.textContent = "الصوت الافتراضي للمتصفح";
-      return;
-    }
-    const sel = list.find((v) => v.voiceURI === cur) || list[0];
-    triggerLabel.textContent = sel.name;
-    list.forEach((v) => {
-      const li = document.createElement("li");
-      li.className = "custom-select-option";
-      li.setAttribute("role", "option");
-      li.tabIndex = 0;
-      li.textContent = v.name + " (" + v.lang + ")";
-      li.addEventListener("click", () => {
-        window.VocabAudio.updateSettings({ voiceURI: v.voiceURI });
-        triggerLabel.textContent = v.name;
-        menu.hidden = true;
-      });
-      menu.appendChild(li);
-    });
-  }
+    // Brand badge
+    drawRoundedRect(ctx, 64, 58, 48, 48, 12);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = "#042116";
+    ctx.font = "bold 28px system-ui, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("V", 88, 92);
 
-  function openCmdPalette() {
-    $("cmdPaletteModal").hidden = false;
-    $("cmdInput").value = "";
-    renderCmdResults("");
-    $("cmdInput").focus();
-  }
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 36px system-ui, Arial, sans-serif";
+    ctx.fillText("vocabulary", 128, 90);
 
-  function renderCmdResults(q) {
-    const el = $("cmdResults");
-    if (!el) return;
-    el.replaceChildren();
-    const query = String(q || "").trim().toLowerCase();
-    const cmds = [
-      { label: "الرئيسية", run: () => showSection("homeView") },
-      { label: "الوضع الداكن (Dark)", run: () => { state.theme = "dark"; saveState(); applyThemeAndPrefs(); } },
-      { label: "الوضع الفاتح (Light)", run: () => { state.theme = "light"; saveState(); applyThemeAndPrefs(); } },
-      { label: "الوضع الخفيف جداً (Lite)", run: () => { state.perfMode = "lite"; saveState(); applyThemeAndPrefs(); } },
-      { label: "مراجعة SRS", run: () => openCollection("srs") },
-      { label: "المحفوظات", run: () => openCollection("bookmarks") },
-      { label: "سجل الأخطاء", run: () => openCollection("mistakes") }
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = "600 20px system-ui, Arial, sans-serif";
+    const dispName = String(state.profile.displayName || "Learner").slice(0, 28);
+    ctx.fillText(dispName, 128, 118);
+
+    // Metric cards
+    const cards = [
+      { label: "CURRENT LEVEL", val: lp.currentLabel },
+      { label: "DAILY STREAK", val: streak + " days" },
+      { label: "LEARNED WORDS", val: String(learned) }
     ];
-    LEVELS.forEach((lv) => cmds.push({ label: "المستوى " + lv.id, run: () => openLevel(lv.id) }));
-    cmds.filter((c) => !query || c.label.toLowerCase().includes(query)).forEach((c) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "cmd-item";
-      b.textContent = c.label;
-      b.addEventListener("click", () => {
-        $("cmdPaletteModal").hidden = true;
-        c.run();
-      });
-      el.appendChild(b);
+    const cw = 244;
+    const gap = 20;
+    cards.forEach((c, i) => {
+      const cx = 64 + i * (cw + gap);
+      drawRoundedRect(ctx, cx, 166, cw, 114, 14);
+      ctx.fillStyle = "#141418";
+      ctx.fill();
+      ctx.strokeStyle = "#27272A";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#9898A6";
+      ctx.font = "700 14px system-ui, Arial, sans-serif";
+      ctx.fillText(c.label, cx + 22, 204);
+
+      ctx.fillStyle = i === 0 ? accent : "#FFFFFF";
+      ctx.font = "800 38px system-ui, Arial, sans-serif";
+      ctx.fillText(c.val, cx + 22, 254);
     });
+
+    // Level progress bar
+    ctx.fillStyle = "#D4D4D8";
+    ctx.font = "700 18px system-ui, Arial, sans-serif";
+    const progLabel = lp.nextLabel ? (lp.currentLabel + " -> " + lp.nextLabel + " Progress") : (lp.currentLabel + " Progress");
+    ctx.fillText(progLabel, 64, 328);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = accent;
+    ctx.fillText(lp.pct + "%", W - 64, 328);
+
+    ctx.textAlign = "left";
+    drawRoundedRect(ctx, 64, 344, W - 128, 18, 9);
+    ctx.fillStyle = "#27272A";
+    ctx.fill();
+
+    if (lp.pct > 0) {
+      const fillW = Math.max(18, Math.round(((W - 128) * lp.pct) / 100));
+      drawRoundedRect(ctx, 64, 344, fillW, 18, 9);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    }
+
+    // Footer
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = "600 17px system-ui, Arial, sans-serif";
+    ctx.fillText("Quiz Accuracy: " + acc, 64, 408);
+
+    ctx.textAlign = "right";
+    ctx.fillText(todayStr(0), W - 64, 408);
+
+    ctx.restore();
   }
 
+  /* Export Helpers (Anki CSV & JSON) */
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: filename });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportAnkiCsv(filename, words) {
+    const esc = (s) => '"' + String(s || "").replace(/"/g, '""') + '"';
+    const rows = words.map((w) => [esc(w.en), esc(w.ar), esc(w.example), esc(w.phonetic)].join(","));
+    downloadFile(filename, "\uFEFF" + rows.join("\r\n"), "text/csv;charset=utf-8");
+    showToast(state.lang === "ar" ? "تم تصدير ملف Anki CSV" : "Exported Anki CSV");
+  }
+
+  /* Settings UI Sync */
+  function syncSettingsUI() {
+    if ($("perfModeSelect")) $("perfModeSelect").value = state.perf;
+    if ($("dailyGoalSelect")) $("dailyGoalSelect").value = String(state.dailyGoal);
+    if ($("fontSizeSelect")) $("fontSizeSelect").value = state.fontSize;
+    if ($("visPhoneticCheck")) $("visPhoneticCheck").checked = state.vis.phonetic;
+    if ($("visExampleCheck")) $("visExampleCheck").checked = state.vis.example;
+    if ($("visExampleArCheck")) $("visExampleArCheck").checked = state.vis.exampleAr;
+    if ($("visPosCheck")) $("visPosCheck").checked = state.vis.pos;
+    if ($("visRootCheck")) $("visRootCheck").checked = state.vis.root;
+    if ($("visMnemonicCheck")) $("visMnemonicCheck").checked = state.vis.mnemonic;
+    if ($("reminderEnableCheck")) $("reminderEnableCheck").checked = state.reminder.enabled;
+    if ($("reminderTimeInput")) $("reminderTimeInput").value = state.reminder.time || "20:00";
+    if ($("profileDisplayName")) $("profileDisplayName").value = state.profile.displayName || "";
+    if ($("profileAvatarLetter")) $("profileAvatarLetter").value = state.profile.avatarLetter || "";
+    if ($("syncCodeInput")) $("syncCodeInput").value = state.syncCode || "";
+
+    // Audio controls sync (modal + listen tab)
+    const a = state.audio;
+    if ($("audioAccentSelect")) $("audioAccentSelect").value = a.accent;
+    if ($("listenAccentSelect")) $("listenAccentSelect").value = a.accent;
+    if ($("rateSlider")) $("rateSlider").value = String(a.rate);
+    if ($("listenRateSlider")) $("listenRateSlider").value = String(a.rate);
+    if ($("rateValue")) $("rateValue").textContent = Number(a.rate).toFixed(2) + "x";
+    if ($("listenRateVal")) $("listenRateVal").textContent = Number(a.rate).toFixed(2) + "x";
+    if ($("intervalSlider")) $("intervalSlider").value = String(a.interval);
+    if ($("listenIntervalSlider")) $("listenIntervalSlider").value = String(a.interval);
+    if ($("intervalValue")) $("intervalValue").textContent = Number(a.interval).toFixed(1) + "s";
+    if ($("listenIntervalVal")) $("listenIntervalVal").textContent = Number(a.interval).toFixed(1) + "s";
+    if ($("pitchSlider")) $("pitchSlider").value = String(a.pitch);
+    if ($("pitchValue")) $("pitchValue").textContent = Number(a.pitch).toFixed(2);
+    if ($("volumeSlider")) $("volumeSlider").value = String(a.volume);
+    if ($("listenVolSlider")) $("listenVolSlider").value = String(a.volume);
+    if ($("volumeValue")) $("volumeValue").textContent = Math.round(a.volume * 100) + "%";
+    if ($("listenVolVal")) $("listenVolVal").textContent = Math.round(a.volume * 100) + "%";
+    if ($("repeatSelect")) $("repeatSelect").value = String(a.repeat);
+    if ($("listenRepeatSelect")) $("listenRepeatSelect").value = String(a.repeat);
+    if ($("audioSeqSelect")) $("audioSeqSelect").value = a.seq;
+    if ($("listenSeqSelect")) $("listenSeqSelect").value = a.seq;
+    if ($("listenSleepSelect")) $("listenSleepSelect").value = String(a.sleep || 0);
+    if ($("autoplayCheck")) $("autoplayCheck").checked = a.autoplay;
+    if ($("listenShowMeaningCheck")) $("listenShowMeaningCheck").checked = a.showMeaning;
+    if ($("listenOnlyUnlearnedCheck")) $("listenOnlyUnlearnedCheck").checked = a.onlyUnlearned;
+
+    // Color presets
+    const prow = $("colorPresetsRow");
+    if (prow && prow.children.length === 0) {
+      COLOR_PRESETS.forEach((p) => {
+        prow.appendChild(el("button", {
+          type: "button",
+          class: "preset-btn",
+          text: p.name,
+          onClick: () => {
+            state.colorsCustom = true;
+            state.colors.primary = p.primary;
+            state.colors.secondary = p.secondary;
+            saveState();
+            applyThemeAndColors();
+            renderShareCard();
+          }
+        }));
+      });
+    }
+  }
+
+  /* Auth & Session Handling */
+  function startSessionMonitor() {
+    if (sessionCheckId) clearInterval(sessionCheckId);
+    sessionCheckId = setInterval(() => {
+      if (!session) return;
+      const left = session.expiresAt - Date.now();
+      if (left <= 0) {
+        saveSession(null);
+        enterAuthScreen();
+        showToast(state.lang === "ar" ? "انتهت الجلسة تلقائياً بعد ساعة" : "Session expired after 1 hour", "warning");
+        return;
+      }
+      if ($("sessionWarningBanner")) $("sessionWarningBanner").hidden = left > SESSION_WARN_MS;
+      if ($("sessionLeftText")) {
+        const mins = Math.ceil(left / 60000);
+        $("sessionLeftText").hidden = false;
+        $("sessionLeftText").textContent = mins + "m";
+      }
+      if ($("syncExtendSessionBtn")) $("syncExtendSessionBtn").hidden = false;
+    }, 15000);
+  }
+
+  function enterAuthScreen() {
+    document.body.classList.add("auth-active");
+    $("authView").hidden = false;
+    $("appShell").hidden = true;
+  }
+
+  function enterAppShell() {
+    document.body.classList.remove("auth-active");
+    $("authView").hidden = true;
+    $("appShell").hidden = false;
+    updateSyncStatusUI();
+    startSessionMonitor();
+    if (!catalog.levels.length) loadCatalog().then(() => routeFromHash());
+    else routeFromHash();
+  }
+
+  function updateSyncStatusUI() {
+    const isSignedIn = session && session.mode === "account";
+    if ($("signedInBox")) $("signedInBox").hidden = !isSignedIn;
+    if ($("authFormBox")) $("authFormBox").hidden = Boolean(isSignedIn);
+    if ($("signedInUser")) $("signedInUser").textContent = session ? (session.user || session.email || "") : "";
+    if ($("syncStatusText")) {
+      $("syncStatusText").textContent = isSignedIn
+        ? (state.lang === "ar" ? "الحساب متصل. يتم حفظ التقدم محلياً وسحابياً." : "Signed in. Progress saved locally and synced.")
+        : (state.lang === "ar" ? "وضع الضيف (أوفلاين): البيانات محفوظة على جهازك فقط." : "Guest (Offline): data stored on this device only.");
+    }
+  }
+
+  function extendCurrentSession() {
+    if (!session) return;
+    session.expiresAt = Date.now() + SESSION_DURATION_MS;
+    saveSession(session);
+    if ($("sessionWarningBanner")) $("sessionWarningBanner").hidden = true;
+    showToast(state.lang === "ar" ? "تم تمديد الجلسة ساعة إضافية" : "Session extended by 1 hour");
+  }
+
+  function getSyncAdapter() {
+    return window.VocabSync || window.Sync || null;
+  }
+
+  async function handleAccountAuth(identity, password, isSignup, msgEl) {
+    const idClean = String(identity || "").trim();
+    const pwClean = String(password || "");
+    if (!idClean || !pwClean) {
+      if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = state.lang === "ar" ? "أدخل الاسم/البريد وكلمة المرور" : "Enter identity and password"; }
+      return;
+    }
+    const sync = getSyncAdapter();
+    try {
+      if (sync && typeof (isSignup ? sync.signUp : sync.signIn) === "function") {
+        const res = await (isSignup ? sync.signUp(idClean, pwClean) : sync.signIn(idClean, pwClean));
+        if (res && res.error) throw new Error(res.error.message || String(res.error));
+      } else {
+        throw new Error(state.lang === "ar" ? "خدمة الحساب السحابي غير مفعّلة حالياً، يمكنك المتابعة كضيف." : "Cloud auth unavailable. Continue as guest.");
+      }
+      saveSession({ mode: "account", user: idClean, expiresAt: Date.now() + SESSION_DURATION_MS });
+      if (msgEl) { msgEl.className = "status-msg ok"; msgEl.textContent = state.lang === "ar" ? "تم تسجيل الدخول بنجاح" : "Signed in"; }
+      enterAppShell();
+    } catch (err) {
+      if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = err && err.message ? err.message : "Auth error"; }
+    }
+  }
+
+  /* Command Palette */
+  function renderCommandPalette(query) {
+    const box = $("cmdResults");
+    if (!box) return;
+    box.replaceChildren();
+    const q = String(query || "").trim().toLowerCase();
+
+    const commands = [
+      { label: state.lang === "ar" ? "الصفحة الرئيسية" : "Go Home", run: () => showView("home") },
+      { label: state.lang === "ar" ? "تبديل الثيم (داكن / فاتح)" : "Toggle Theme", run: () => $("themeToggleBtn").click() },
+      { label: state.lang === "ar" ? "تبديل اللغة (AR / EN)" : "Toggle Language", run: () => $("langToggleBtn").click() },
+      { label: state.lang === "ar" ? "مراجعة (SRS)" : "Open SRS Review", run: () => openCollection("srs") },
+      { label: state.lang === "ar" ? "المحفوظات" : "Open Bookmarks", run: () => openCollection("bookmarks") },
+      { label: state.lang === "ar" ? "تفعيل الوضع الخفيف (Lite)" : "Enable Lite Mode", run: () => { state.perf = "lite"; saveState(); applyThemeAndColors(); syncSettingsUI(); } }
+    ];
+    catalog.levels.forEach((lv) => {
+      commands.push({ label: "Level " + lv.label + " - " + lv.title, run: () => openLevel(lv.id) });
+    });
+
+    const matchedCmds = commands.filter((c) => !q || c.label.toLowerCase().includes(q));
+    matchedCmds.slice(0, 8).forEach((c) => {
+      box.appendChild(el("button", {
+        type: "button",
+        class: "cmd-item",
+        text: c.label,
+        onClick: () => { $("cmdPaletteModal").hidden = true; c.run(); }
+      }));
+    });
+
+    if (q) {
+      const words = allWordsFlat.filter((w) => (w.en + " " + w.ar).toLowerCase().includes(q)).slice(0, 8);
+      words.forEach((w) => {
+        box.appendChild(el("button", {
+          type: "button",
+          class: "cmd-item",
+          onClick: () => speakText(w.en)
+        }, [
+          el("strong", { dir: "ltr", text: w.en }),
+          el("span", { class: "muted small", text: w.ar })
+        ]));
+      });
+    }
+  }
+
+  /* Reminder Timer */
+  function startReminderMonitor() {
+    if (reminderCheckId) clearInterval(reminderCheckId);
+    reminderCheckId = setInterval(() => {
+      if (!state.reminder.enabled) return;
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+      const today = todayStr(0);
+      if (hhmm === state.reminder.time && state.reminder.lastSentDate !== today) {
+        state.reminder.lastSentDate = today;
+        saveState();
+        showToast(state.lang === "ar" ? "حان وقت مراجعة كلماتك اليومية" : "Time for your daily vocabulary review");
+      }
+    }, 30000);
+  }
+
+  /* Wire Events */
   function bindEvents() {
-    // Auth page controls
+    // Theme & Lang toggles
     const toggleTheme = () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
       saveState();
-      applyThemeAndPrefs();
+      applyThemeAndColors();
+      renderShareCard();
     };
     const toggleLang = () => {
       state.lang = state.lang === "ar" ? "en" : "ar";
       saveState();
-      applyThemeAndPrefs();
-      renderHome();
+      renderAll();
     };
-    $("authThemeBtn").addEventListener("click", toggleTheme);
     $("themeToggleBtn").addEventListener("click", toggleTheme);
-    $("authLangBtn").addEventListener("click", toggleLang);
+    $("authThemeBtn").addEventListener("click", toggleTheme);
     $("langToggleBtn").addEventListener("click", toggleLang);
+    $("authLangBtn").addEventListener("click", toggleLang);
 
+    // Auth view
     $("authTabLogin").addEventListener("click", () => {
       authMode = "login";
       $("authTabLogin").classList.add("is-active");
       $("authTabSignup").classList.remove("is-active");
-      $("authSubmitBtn").textContent = I18N[state.lang].signIn;
+      $("authSubmitBtn").textContent = t("signIn");
     });
     $("authTabSignup").addEventListener("click", () => {
       authMode = "signup";
       $("authTabSignup").classList.add("is-active");
       $("authTabLogin").classList.remove("is-active");
-      $("authSubmitBtn").textContent = I18N[state.lang].signUp;
+      $("authSubmitBtn").textContent = t("signUp");
     });
-    $("authSubmitBtn").addEventListener("click", async () => {
-      const id = $("authIdentityInput").value.trim();
-      const pw = $("authPasswordInput").value;
-      setStatus("authMsg", "جاري التنفيذ...", "info");
-      const res = authMode === "login"
-        ? await window.VocabSync.signIn(id, pw)
-        : await window.VocabSync.signUp(id, pw);
-      if (res.error) return setStatus("authMsg", res.error, "error");
-      currentUser = res.user;
-      showAuthPage(false);
-      startSessionWatcher();
-      showToast("تم تسجيل الدخول بنجاح", "success");
+    $("authSubmitBtn").addEventListener("click", () => {
+      handleAccountAuth($("authIdentityInput").value, $("authPasswordInput").value, authMode === "signup", $("authMsg"));
     });
     $("authGuestBtn").addEventListener("click", () => {
-      window.VocabSync.setGuestMode(true);
-      showAuthPage(false);
-      startSessionWatcher();
-      showToast("تم الدخول كضيف أوفلاين", "info");
+      saveSession({ mode: "guest", user: "guest", expiresAt: Date.now() + SESSION_DURATION_MS });
+      enterAppShell();
     });
     $("authToggleOtherBtn").addEventListener("click", () => {
       $("authOtherOptions").hidden = !$("authOtherOptions").hidden;
     });
     $("authGoogleBtn").addEventListener("click", async () => {
-      const res = await window.VocabSync.signInWithGoogle();
-      if (res.error) setStatus("authMsg", res.error, "error");
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.signInWithGoogle === "function") await sync.signInWithGoogle();
+      else showToast(state.lang === "ar" ? "Google OAuth غير مفعّل محلياً" : "Google OAuth unavailable", "warning");
     });
     $("authMagicBtn").addEventListener("click", async () => {
-      const res = await window.VocabSync.sendMagicLink($("authMagicEmail").value);
-      setStatus("authMagicMsg", res.error || "تم إرسال الرابط إلى بريدك.", res.error ? "error" : "success");
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.sendMagicLink === "function") {
+        await sync.sendMagicLink($("authMagicEmail").value);
+        $("authMagicMsg").textContent = state.lang === "ar" ? "تم إرسال الرابط" : "Link sent";
+      } else {
+        $("authMagicMsg").textContent = state.lang === "ar" ? "الخدمة غير مفعّلة حالياً" : "Service unavailable";
+      }
     });
 
-    // Session extend
-    const doExtend = () => {
-      window.VocabSync.extendSession();
-      $("sessionWarningBanner").hidden = true;
-      showToast("تم تمديد الجلسة ساعة إضافية", "success");
-    };
-    $("extendSessionBtn").addEventListener("click", doExtend);
-    $("syncExtendSessionBtn").addEventListener("click", doExtend);
+    // Session banners
+    $("extendSessionBtn").addEventListener("click", extendCurrentSession);
+    $("syncExtendSessionBtn").addEventListener("click", extendCurrentSession);
 
-    // Header navigation
-    $("brandHomeBtn").addEventListener("click", () => showSection("homeView"));
-    $("openCmdBtn").addEventListener("click", openCmdPalette);
-    $("closeCmdModalBtn").addEventListener("click", () => { $("cmdPaletteModal").hidden = true; });
-    $("cmdInput").addEventListener("input", () => renderCmdResults($("cmdInput").value));
-    $("openAudioBtn").addEventListener("click", () => { $("audioModal").hidden = false; populateVoiceMenu(); });
+    // Header & Nav
+    $("brandHomeBtn").addEventListener("click", () => showView("home"));
+    $("backToHomeBtn").addEventListener("click", () => { renderLevelsGrid(); showView("home"); });
+    $("backFromCollectionBtn").addEventListener("click", () => showView("home"));
+    $("backFromCustomBtn").addEventListener("click", () => showView("home"));
+    $("backFromConfusingBtn").addEventListener("click", () => showView("home"));
+    $("backToLevelBtn").addEventListener("click", () => {
+      if (currentLevelId) openLevel(currentLevelId);
+      else showView("home");
+    });
+
+    $("bottomNav").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-nav]");
+      if (!btn) return;
+      const nav = btn.getAttribute("data-nav");
+      if (nav === "home") showView("home");
+      else if (nav === "levels") {
+        showView("home");
+        const sec = $("levelsSection");
+        if (sec) sec.scrollIntoView({ behavior: state.perf === "lite" ? "auto" : "smooth" });
+      } else if (nav === "bookmarks") openCollection("bookmarks");
+      else if (nav === "audio") { renderVoiceDropdown(); $("audioModal").hidden = false; }
+    });
+
+    // Modals open/close
+    $("openAudioBtn").addEventListener("click", () => { renderVoiceDropdown(); $("audioModal").hidden = false; });
     $("closeAudioModalBtn").addEventListener("click", () => { $("audioModal").hidden = true; });
-    $("openSettingsBtn").addEventListener("click", () => { $("settingsModal").hidden = false; renderShareCanvas(); });
+    $("openSettingsBtn").addEventListener("click", () => { syncSettingsUI(); renderShareCard(); $("settingsModal").hidden = false; });
     $("closeSettingsModalBtn").addEventListener("click", () => { $("settingsModal").hidden = true; });
-    $("openSyncBtn").addEventListener("click", () => {
-      $("syncModal").hidden = false;
-      $("syncStatusText").textContent = currentUser ? ("متصل: " + currentUser.email) : "وضع الضيف (أوفلاين)";
-      $("signedInBox").hidden = !currentUser;
-      $("authFormBox").hidden = !!currentUser;
-      if (currentUser) $("signedInUser").textContent = currentUser.email;
-    });
+    $("openSyncBtn").addEventListener("click", () => { updateSyncStatusUI(); $("syncModal").hidden = false; });
     $("closeSyncModalBtn").addEventListener("click", () => { $("syncModal").hidden = true; });
-    $("openActivityLogBtn").addEventListener("click", () => { $("activityLogModal").hidden = false; renderActivityLog(); });
-    $("closeActivityLogBtn").addEventListener("click", () => { $("activityLogModal").hidden = true; });
-    $("clearActivityLogBtn").addEventListener("click", () => { window.VocabSync.clearActivityLog(); renderActivityLog(); });
-
-    // Home actions
-    $("wotdSpeakBtn").addEventListener("click", () => wotd && window.VocabAudio.speakWord(wotd));
-    $("wotdTurtleBtn").addEventListener("click", () => wotd && window.VocabAudio.speakWord(wotd, { slow: true }));
-    $("wotdSpeakExBtn").addEventListener("click", () => wotd && window.VocabAudio.speakWord(wotd, { example: true }));
-    $("wotdBookmarkBtn").addEventListener("click", () => {
-      if (!wotd) return;
-      if (state.bookmarks[wotd.id]) delete state.bookmarks[wotd.id]; else state.bookmarks[wotd.id] = 1;
-      saveState();
-      renderWotd();
+    $("openCmdBtn").addEventListener("click", () => { $("cmdPaletteModal").hidden = false; renderCommandPalette(""); $("cmdInput").focus(); });
+    $("closeCmdModalBtn").addEventListener("click", () => { $("cmdPaletteModal").hidden = true; });
+    $("openActivityLogBtn").addEventListener("click", () => {
+      const list = $("activityLogList");
+      list.replaceChildren();
+      if (!state.activityLog.length) {
+        list.appendChild(el("div", { class: "muted small", text: state.lang === "ar" ? "لا يوجد نشاط مسجل بعد." : "No activity yet." }));
+      } else {
+        state.activityLog.forEach((item) => {
+          list.appendChild(el("div", { class: "log-item" }, [
+            el("span", { text: item.text }),
+            el("span", { class: "muted small", dir: "ltr", text: item.ts })
+          ]));
+        });
+      }
+      $("activityLogModal").hidden = false;
     });
-    $("wotdRefreshBtn").addEventListener("click", () => {
-      if (allWordsFlat.length) wotd = allWordsFlat[Math.floor(Math.random() * allWordsFlat.length)];
-      renderWotd();
+    $("closeActivityLogBtn").addEventListener("click", () => { $("activityLogModal").hidden = true; });
+    $("clearActivityLogBtn").addEventListener("click", () => {
+      state.activityLog = [];
+      saveState();
+      $("activityLogList").replaceChildren(el("div", { class: "muted small", text: state.lang === "ar" ? "تم مسح السجل." : "Log cleared." }));
+    });
+
+    // Click outside overlay to close
+    document.querySelectorAll(".overlay").forEach((ov) => {
+      ov.addEventListener("click", (e) => {
+        if (e.target === ov) ov.hidden = true;
+      });
+    });
+
+    // WOTD
+    $("wotdSpeakBtn").addEventListener("click", () => { const w = wordMap[state.wotdId]; if (w) speakText(w.en); });
+    $("wotdTurtleBtn").addEventListener("click", () => { const w = wordMap[state.wotdId]; if (w) speakText(w.en, { rate: 0.6 }); });
+    $("wotdSpeakExBtn").addEventListener("click", () => { const w = wordMap[state.wotdId]; if (w && w.example) speakText(w.example); });
+    $("wotdBookmarkBtn").addEventListener("click", () => { if (state.wotdId) { toggleBookmark(state.wotdId); renderWotd(false); } });
+    $("wotdRefreshBtn").addEventListener("click", () => renderWotd(true));
+
+    // Resume & Collections
+    $("continueBtn").addEventListener("click", () => {
+      if (state.lastLesson) openLesson(state.lastLesson.levelId, state.lastLesson.lessonId);
     });
     $("reviewQueueBtn").addEventListener("click", () => openCollection("srs"));
-    $("quickMinuteBtn").addEventListener("click", () => openCollection("quick"));
+    $("quickMinuteBtn").addEventListener("click", () => {
+      const pool = shuffleArr(allWordsFlat).slice(0, 3);
+      startGame("homeGameArena", pool, "quiz", 3);
+    });
     $("bookmarksHomeBtn").addEventListener("click", () => openCollection("bookmarks"));
     $("mistakesHomeBtn").addEventListener("click", () => openCollection("mistakes"));
-    $("confusingHomeBtn").addEventListener("click", () => { renderConfusing(); showSection("confusingView"); });
-    $("customWordsHomeBtn").addEventListener("click", () => { renderCustomWords(); showSection("customWordsView"); });
-    $("backToHomeBtn").addEventListener("click", () => showSection("homeView"));
-    $("backFromCollectionBtn").addEventListener("click", () => showSection("homeView"));
-    $("backFromCustomBtn").addEventListener("click", () => showSection("homeView"));
-    $("backFromConfusingBtn").addEventListener("click", () => showSection("homeView"));
-    $("backToLevelBtn").addEventListener("click", () => openLevel(currentLevel || "A1"));
+    $("confusingHomeBtn").addEventListener("click", () => openConfusingWords());
+    $("customWordsHomeBtn").addEventListener("click", () => openCustomWords());
 
-    // Home games
-    const getHomePool = () => {
-      const f = $("homeGameFilter").value;
-      return f === "hard" ? allWordsFlat.filter((w) => !state.learned[w.id] || state.ratings[w.id] === "red") : allWordsFlat;
-    };
-    $("quickQuizHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "normal"));
-    $("quickReverseHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "reverse"));
-    $("quickAudioQuizHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "audio"));
-    $("quickFillHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "fill"));
-    $("quickMatchHomeBtn").addEventListener("click", () => startMatchGame("homeGameArena", getHomePool()));
-    $("quickSpellHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "spell"));
-    $("quickSpeedHomeBtn").addEventListener("click", () => startQuiz("homeGameArena", getHomePool(), 5, "speed"));
-    $("dailyFivePracticeBtn").addEventListener("click", () => startQuiz("homeGameArena", allWordsFlat.slice(0, 5), 5, "normal"));
+    // Daily 5 practice
+    $("dailyFivePracticeBtn").addEventListener("click", () => {
+      const words = state.dailyFiveIds.map((id) => wordMap[id]).filter(Boolean);
+      startGame("homeGameArena", words, "quiz", 5);
+    });
 
-    // Lesson practice games
-    const getPracticePool = () => {
-      const f = $("practiceFilterSelect").value;
-      return f === "hard" ? currentLessonWords.filter((w) => !state.learned[w.id] || state.ratings[w.id] === "red") : currentLessonWords;
-    };
-    $("practiceQuiz5Btn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "normal"));
-    $("practiceQuiz10Btn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 10, "normal"));
-    $("practiceReverseBtn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "reverse"));
-    $("practiceAudioQuizBtn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "audio"));
-    $("practiceFillBtn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "fill"));
-    $("practiceMatchBtn").addEventListener("click", () => startMatchGame("gameArena", getPracticePool()));
-    $("practiceSpellBtn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "spell"));
-    $("practiceSpeedBtn").addEventListener("click", () => startQuiz("gameArena", getPracticePool(), 5, "speed"));
-
-    // Global search
-    $("globalSearchInput").addEventListener("input", () => {
-      const q = $("globalSearchInput").value.trim().toLowerCase();
+    // Global Search
+    const runGlobalSearch = () => {
+      const q = ($("globalSearchInput").value || "").trim().toLowerCase();
       $("clearSearchBtn").hidden = !q;
       const box = $("globalSearchResults");
       box.replaceChildren();
       if (!q) return;
-      allWordsFlat.filter((w) => w.en.toLowerCase().includes(q) || w.ar.includes(q)).slice(0, 15).forEach((w) => {
-        box.appendChild(createWordCard(w));
-      });
-    });
-    $("clearSearchBtn").addEventListener("click", () => {
-      $("globalSearchInput").value = "";
-      $("clearSearchBtn").hidden = true;
-      $("globalSearchResults").replaceChildren();
-    });
+      const matches = allWordsFlat.filter((w) => {
+        const hay = (w.en + " " + w.ar + " " + (w.tags || []).join(" ")).toLowerCase();
+        return hay.includes(q);
+      }).slice(0, 20);
 
-    // Lesson tabs & tools
-    document.querySelectorAll(".lesson-tab[data-tab]").forEach((b) => {
-      b.addEventListener("click", () => switchLessonTab(b.getAttribute("data-tab")));
-    });
-    document.querySelectorAll("#wordFilterPills .filter-pill").forEach((b) => {
-      b.addEventListener("click", () => {
-        document.querySelectorAll("#wordFilterPills .filter-pill").forEach((x) => x.classList.remove("is-active"));
-        b.classList.add("is-active");
-        activeWordFilter = b.getAttribute("data-filter");
-        renderLessonWords();
+      if (!matches.length) {
+        box.appendChild(el("div", { class: "muted small", text: state.lang === "ar" ? "لا توجد نتائج مطابقة." : "No matching results." }));
+        return;
+      }
+      matches.forEach((w) => {
+        box.appendChild(el("div", {
+          class: "search-item",
+          onClick: () => speakText(w.en)
+        }, [
+          el("div", {}, [
+            el("strong", { dir: "ltr", text: w.en }),
+            el("div", { class: "muted small", text: w.ar || "" })
+          ]),
+          el("span", { class: "level-pill", dir: "ltr", text: (w.levelId || "").toUpperCase() })
+        ]));
       });
-    });
-    $("lessonWordsSearch").addEventListener("input", renderLessonWords);
-    $("peekToggleBtn").addEventListener("click", () => {
-      peekMode = !peekMode;
-      document.body.classList.toggle("peek-mode", peekMode);
-    });
-    $("compactToggleBtn").addEventListener("click", () => { compactMode = !compactMode; renderLessonWords(); });
-    $("collectionCompactBtn").addEventListener("click", () => { compactMode = !compactMode; renderCollectionList(); });
-    $("printLessonBtn").addEventListener("click", () => window.print());
-    $("collectionPrintBtn").addEventListener("click", () => window.print());
-    $("exportLessonAnkiBtn").addEventListener("click", () => exportAnkiCsv(currentLessonWords, "lesson-anki.csv"));
-    $("collectionAnkiBtn").addEventListener("click", () => exportAnkiCsv(collectionWords, "collection-anki.csv"));
-    $("exportAllAnkiBtn").addEventListener("click", () => exportAnkiCsv(allWordsFlat.filter((w) => state.bookmarks[w.id]), "bookmarks-anki.csv"));
-    $("collectionShuffleBtn").addEventListener("click", () => { collectionWords = shuffleArr(collectionWords); renderCollectionList(); });
-    $("collectionListenBtn").addEventListener("click", () => window.VocabAudio.startQueue(collectionWords, 0));
-    $("collectionClearMistakesBtn").addEventListener("click", () => { state.mistakes = {}; saveState(); openCollection("mistakes"); });
-    $("startListenBtn").addEventListener("click", () => { switchLessonTab("listen"); window.VocabAudio.startQueue(currentLessonWords, 0); });
-    $("completeLessonBtn").addEventListener("click", () => {
-      if (!currentLesson) return;
-      state.completedLessons[currentLevel + "_" + (currentLesson.id || currentLesson.title)] = 1;
-      addXp(25);
-      addDailyActivity(5);
-      saveState();
-      showToast("تم إتمام الدرس (+25 XP)", "success");
-    });
-    $("resetLessonBtn").addEventListener("click", () => {
-      currentLessonWords.forEach((w) => { delete state.learned[w.id]; delete state.ratings[w.id]; });
-      if (currentLesson) delete state.completedLessons[currentLevel + "_" + (currentLesson.id || currentLesson.title)];
-      saveState();
-      renderLessonWords();
-      showToast("تم تصفير تقدم هذا الدرس", "info");
-    });
-
-    // Focus mode & study timer
-    $("focusModeBtn").addEventListener("click", () => { document.body.classList.add("focus-mode"); $("exitFocusBtn").hidden = false; });
-    $("exitFocusBtn").addEventListener("click", () => { document.body.classList.remove("focus-mode"); $("exitFocusBtn").hidden = true; });
-    const updateTimerUI = () => {
-      const m = String(Math.floor(studySeconds / 60)).padStart(2, "0");
-      const s = String(studySeconds % 60).padStart(2, "0");
-      $("studyTimerDisplay").textContent = m + ":" + s;
     };
-    $("timerToggleBtn").addEventListener("click", () => {
-      studyTimerRunning = !studyTimerRunning;
-      $("timerPlayIcon").hidden = studyTimerRunning;
-      $("timerPauseIcon").hidden = !studyTimerRunning;
-      if (studyTimerRunning) {
-        studyTimerId = setInterval(() => { studySeconds += 1; updateTimerUI(); }, 1000);
-      } else if (studyTimerId) {
-        clearInterval(studyTimerId);
-        studyTimerId = null;
-      }
-    });
-    $("timerPomodoroBtn").addEventListener("click", () => {
-      if (studyTimerId) clearInterval(studyTimerId);
-      studySeconds = 25 * 60;
-      studyTimerRunning = true;
-      $("timerPlayIcon").hidden = true;
-      $("timerPauseIcon").hidden = false;
-      updateTimerUI();
-      studyTimerId = setInterval(() => {
-        studySeconds = Math.max(0, studySeconds - 1);
-        updateTimerUI();
-        if (studySeconds === 0) { clearInterval(studyTimerId); studyTimerRunning = false; showToast("انتهت جلسة البومودورو", "success"); }
-      }, 1000);
-    });
+    $("globalSearchInput").addEventListener("input", runGlobalSearch);
+    $("clearSearchBtn").addEventListener("click", () => { $("globalSearchInput").value = ""; runGlobalSearch(); });
 
-    // Flashcards
-    $("flashcardEl").addEventListener("click", () => $("flashcardEl").classList.toggle("is-flipped"));
-    $("fcFlipBtn").addEventListener("click", () => $("flashcardEl").classList.toggle("is-flipped"));
-    $("fcPrevBtn").addEventListener("click", () => { if (!fcWords.length) return; fcIndex = (fcIndex - 1 + fcWords.length) % fcWords.length; renderFlashcard(); });
-    $("fcNextBtn").addEventListener("click", () => { if (!fcWords.length) return; fcIndex = (fcIndex + 1) % fcWords.length; renderFlashcard(); });
-    $("fcShuffleBtn").addEventListener("click", () => { fcWords = shuffleArr(fcWords); fcIndex = 0; renderFlashcard(); });
-    $("fcSpeakBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcWords[fcIndex]) window.VocabAudio.speakWord(fcWords[fcIndex]); });
-    $("fcTurtleBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcWords[fcIndex]) window.VocabAudio.speakWord(fcWords[fcIndex], { slow: true }); });
-    $("fcSpeakExBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcWords[fcIndex]) window.VocabAudio.speakWord(fcWords[fcIndex], { example: true }); });
+    // Home Quick Games
+    const homeGame = (mode, count) => {
+      const pool = getGamePool(allWordsFlat, $("homeGameFilter").value);
+      startGame("homeGameArena", pool, mode, count);
+    };
+    $("quickQuizHomeBtn").addEventListener("click", () => homeGame("quiz", 5));
+    $("quickReverseHomeBtn").addEventListener("click", () => homeGame("reverse", 5));
+    $("quickAudioQuizHomeBtn").addEventListener("click", () => homeGame("audio", 5));
+    $("quickFillHomeBtn").addEventListener("click", () => homeGame("fill", 5));
+    $("quickMatchHomeBtn").addEventListener("click", () => homeGame("match", 4));
+    $("quickSpellHomeBtn").addEventListener("click", () => homeGame("spell", 5));
+    $("quickSpeedHomeBtn").addEventListener("click", () => homeGame("speed", 5));
 
-    // Listen controls
-    $("listenPlayPauseBtn").addEventListener("click", () => {
-      const st = window.VocabAudio.getState();
-      if (!st.playing && !st.queueLength) {
-        const onlyU = $("listenOnlyUnlearnedCheck").checked;
-        const q = onlyU ? currentLessonWords.filter((w) => !state.learned[w.id] || state.ratings[w.id] === "red") : currentLessonWords;
-        window.VocabAudio.startQueue(q, 0);
-      } else {
-        window.VocabAudio.togglePause();
-      }
+    // Collection toolbar
+    $("collectionCompactBtn").addEventListener("click", () => { currentCollectionCompact = !currentCollectionCompact; renderCollectionWords(); });
+    $("collectionShuffleBtn").addEventListener("click", () => { currentCollectionWords = shuffleArr(currentCollectionWords); renderCollectionWords(); });
+    $("collectionListenBtn").addEventListener("click", () => {
+      prepareListenDeck(currentCollectionWords);
+      startOrToggleListening();
     });
-    $("listenPrevBtn").addEventListener("click", () => window.VocabAudio.prev());
-    $("listenNextBtn").addEventListener("click", () => window.VocabAudio.next());
-    $("listenStopBtn").addEventListener("click", () => window.VocabAudio.stopQueue());
-    $("listenTurtleBtn").addEventListener("click", () => {
-      const item = window.VocabAudio.getState().currentItem || currentLessonWords[0];
-      if (item) window.VocabAudio.speakWord(item, { slow: true });
+    $("collectionCardsBtn").addEventListener("click", () => {
+      if (!currentCollectionWords.length) return;
+      currentLessonWords = [...currentCollectionWords];
+      $("lessonViewTitle").textContent = $("collectionTitle").textContent;
+      $("lessonViewSubtitle").textContent = currentLessonWords.length + (state.lang === "ar" ? " كلمة" : " words");
+      setLessonTab("flashcards");
+      showView("lesson", true);
     });
-    $("listenShuffleBtn").addEventListener("click", () => {
-      currentLessonWords = shuffleArr(currentLessonWords);
-      window.VocabAudio.startQueue(currentLessonWords, 0);
-    });
-    $("listenRateSlider").addEventListener("input", (e) => {
-      const v = Number(e.target.value);
-      $("listenRateVal").textContent = v.toFixed(2) + "x";
-      window.VocabAudio.updateSettings({ rate: v });
-    });
-    $("listenIntervalSlider").addEventListener("input", (e) => {
-      const v = Number(e.target.value);
-      $("listenIntervalVal").textContent = v.toFixed(1) + "s";
-      window.VocabAudio.updateSettings({ interval: v });
-    });
-    $("listenVolSlider").addEventListener("input", (e) => {
-      const v = Number(e.target.value);
-      $("listenVolVal").textContent = Math.round(v * 100) + "%";
-      window.VocabAudio.updateSettings({ volume: v });
-    });
-    $("listenRepeatSelect").addEventListener("change", (e) => window.VocabAudio.updateSettings({ repeat: Number(e.target.value) }));
-    $("listenSeqSelect").addEventListener("change", (e) => window.VocabAudio.updateSettings({ seq: e.target.value }));
-    $("listenSleepSelect").addEventListener("change", (e) => window.VocabAudio.setSleepMinutes(Number(e.target.value)));
-    $("listenAccentSelect").addEventListener("change", (e) => window.VocabAudio.updateSettings({ accent: e.target.value }));
-
-    // Mini player
-    $("miniPrevBtn").addEventListener("click", () => window.VocabAudio.prev());
-    $("miniNextBtn").addEventListener("click", () => window.VocabAudio.next());
-    $("miniToggleBtn").addEventListener("click", () => window.VocabAudio.togglePause());
-    $("miniStopBtn").addEventListener("click", () => window.VocabAudio.stopQueue());
-
-    // Audio modal
-    $("voiceTrigger").addEventListener("click", () => { $("voiceMenu").hidden = !$("voiceMenu").hidden; });
-    $("audioAccentSelect").addEventListener("change", (e) => { window.VocabAudio.updateSettings({ accent: e.target.value }); populateVoiceMenu(); });
-    $("rateSlider").addEventListener("input", (e) => { const v = Number(e.target.value); $("rateValue").textContent = v.toFixed(2) + "x"; window.VocabAudio.updateSettings({ rate: v }); });
-    $("intervalSlider").addEventListener("input", (e) => { const v = Number(e.target.value); $("intervalValue").textContent = v.toFixed(1) + "s"; window.VocabAudio.updateSettings({ interval: v }); });
-    $("pitchSlider").addEventListener("input", (e) => { const v = Number(e.target.value); $("pitchValue").textContent = v.toFixed(2); window.VocabAudio.updateSettings({ pitch: v }); });
-    $("volumeSlider").addEventListener("input", (e) => { const v = Number(e.target.value); $("volumeValue").textContent = Math.round(v * 100) + "%"; window.VocabAudio.updateSettings({ volume: v }); });
-    $("testVoiceBtn").addEventListener("click", () => window.VocabAudio.speakText("Hello, welcome to vocabulary."));
-    $("resetVoiceBtn").addEventListener("click", () => { window.VocabAudio.resetSettings(); showToast("تمت إعادة ضبط إعدادات الصوت", "info"); });
-
-    // Settings & Colors
-    $("perfModeSelect").addEventListener("change", (e) => { state.perfMode = e.target.value; saveState(); applyThemeAndPrefs(); });
-    $("dailyGoalSelect").addEventListener("change", (e) => { state.dailyGoal = Number(e.target.value); saveState(); renderHome(); });
-    $("fontSizeSelect").addEventListener("change", (e) => { state.fontSize = e.target.value; saveState(); applyThemeAndPrefs(); });
-    $("resetColorsBtn").addEventListener("click", () => { state.primaryColor = "#ffffff"; state.secondaryColor = "#10b981"; saveState(); applyColors(); });
-    bindColorControls("primary", "primaryColor");
-    bindColorControls("secondary", "secondaryColor");
-    ["Phonetic", "Example", "ExampleAr", "Pos", "Root", "Mnemonic"].forEach((k) => {
-      const el = $("vis" + k + "Check");
-      if (el) el.addEventListener("change", () => {
-        state.vis[k.charAt(0).toLowerCase() + k.slice(1)] = el.checked;
-        saveState();
-      });
-    });
-    $("downloadShareBtn").addEventListener("click", () => {
-      renderShareCanvas();
-      const a = document.createElement("a");
-      a.download = "vocabulary-progress.png";
-      a.href = $("shareCanvas").toDataURL("image/png");
-      a.click();
+    $("collectionAnkiBtn").addEventListener("click", () => exportAnkiCsv("vocabulary-" + (currentCollectionType || "list") + ".csv", currentCollectionWords));
+    $("collectionPrintBtn").addEventListener("click", () => window.print());
+    $("collectionClearMistakesBtn").addEventListener("click", () => {
+      state.mistakes = {};
+      saveState();
+      openCollection("mistakes");
+      renderAnalytics();
     });
 
     // Custom words
     $("cwAddBtn").addEventListener("click", () => {
-      const en = $("cwEnInput").value.trim();
-      const ar = $("cwArInput").value.trim();
-      if (!en || !ar) return setStatus("cwMsg", "أدخل الكلمة والمعنى.", "error");
-      state.customWords.unshift({
-        en, ar,
+      const en = ($("cwEnInput").value || "").trim();
+      const ar = ($("cwArInput").value || "").trim();
+      const msg = $("cwMsg");
+      if (!en || !ar) {
+        msg.className = "status-msg error";
+        msg.textContent = state.lang === "ar" ? "أدخل الكلمة والمعنى العربي" : "Enter both English word and Arabic meaning";
+        return;
+      }
+      const tags = ($("cwTagInput").value || "").trim().split(/[\s,]+/).filter(Boolean);
+      const item = {
+        id: "cw_" + Date.now() + "_" + slugify(en),
+        en,
+        ar,
         pos: $("cwPosInput").value,
-        phonetic: $("cwPhoneticInput").value.trim(),
-        example: $("cwExampleInput").value.trim(),
-        exampleAr: $("cwExampleArInput").value.trim()
-      });
+        phonetic: ($("cwPhoneticInput").value || "").trim(),
+        example: ($("cwExampleInput").value || "").trim(),
+        exampleAr: ($("cwExampleArInput").value || "").trim(),
+        tags,
+        levelId: "custom",
+        lessonId: "custom"
+      };
+      state.customWords.unshift(item);
       saveState();
-      $("cwEnInput").value = ""; $("cwArInput").value = "";
-      setStatus("cwMsg", "تمت إضافة الكلمة بنجاح.", "success");
-      loadData().then(renderCustomWords);
+      rebuildWordIndex();
+      renderCustomWordsList();
+      renderStats();
+      ["cwEnInput", "cwArInput", "cwTagInput", "cwPhoneticInput", "cwExampleInput", "cwExampleArInput"].forEach((id) => { $(id).value = ""; });
+      $("cwPosInput").value = "";
+      msg.className = "status-msg ok";
+      msg.textContent = state.lang === "ar" ? "تمت إضافة الكلمة" : "Word added";
     });
 
-    // Account modal
-    $("saveProfileBtn").addEventListener("click", () => {
-      state.profile.name = $("profileDisplayName").value.trim();
-      state.profile.avatar = $("profileAvatarLetter").value.trim() || "U";
+    // Lesson Study View
+    document.querySelectorAll("#lessonView .lesson-tab").forEach((btn) => {
+      btn.addEventListener("click", () => setLessonTab(btn.getAttribute("data-tab")));
+    });
+    $("timerToggleBtn").addEventListener("click", toggleStudyTimer);
+    $("timerPomodoroBtn").addEventListener("click", () => {
+      if (studyTimerId) clearInterval(studyTimerId);
+      studyTimerPomodoro = true;
+      studyTimerRunning = false;
+      studyTimerSec = 25 * 60;
+      $("studyTimerDisplay").textContent = "25:00";
+      toggleStudyTimer();
+    });
+    $("focusModeBtn").addEventListener("click", () => {
+      document.body.classList.add("focus-mode");
+      $("exitFocusBtn").hidden = false;
+    });
+    $("exitFocusBtn").addEventListener("click", () => {
+      document.body.classList.remove("focus-mode");
+      $("exitFocusBtn").hidden = true;
+    });
+    $("resetLessonBtn").addEventListener("click", () => {
+      if (!currentLevelId || !currentLessonId) return;
+      delete state.completedLessons[getLessonKey(currentLevelId, currentLessonId)];
+      currentLessonWords.forEach((w) => { delete state.ratings[w.id]; delete state.srs[w.id]; });
       saveState();
-      applyThemeAndPrefs();
-      setStatus("profileMsg", "تم حفظ الاسم.", "success");
+      updateLessonStrengthBadge();
+      renderLessonWords();
+      renderStats();
+      renderLevelsGrid();
+      showToast(state.lang === "ar" ? "تم تصفير الدرس" : "Lesson reset");
     });
+    $("completeLessonBtn").addEventListener("click", () => {
+      if (!currentLevelId || !currentLessonId) return;
+      state.completedLessons[getLessonKey(currentLevelId, currentLessonId)] = true;
+      currentLessonWords.forEach((w) => { if (!state.ratings[w.id]) state.ratings[w.id] = "green"; });
+      bumpDailyActivity(currentLessonWords.length || 1);
+      logActivity((state.lang === "ar" ? "إتمام الدرس: " : "Completed lesson: ") + $("lessonViewTitle").textContent);
+      saveState();
+      updateLessonStrengthBadge();
+      renderLessonWords();
+      renderStats();
+      renderLevelsGrid();
+      renderShareCard();
+      launchConfetti();
+      showToast(state.lang === "ar" ? "تم إتمام الدرس بنجاح" : "Lesson completed");
+    });
+
+    // Lesson word filters
+    $("wordFilterPills").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-filter]");
+      if (!btn) return;
+      currentWordFilter = btn.getAttribute("data-filter");
+      $("wordFilterPills").querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      renderLessonWords();
+    });
+    $("lessonWordsSearch").addEventListener("input", renderLessonWords);
+    $("lessonTagFilter").addEventListener("change", () => { currentTagFilter = $("lessonTagFilter").value; renderLessonWords(); });
+    $("peekToggleBtn").addEventListener("click", () => { isPeekMode = !isPeekMode; renderLessonWords(); });
+    $("compactToggleBtn").addEventListener("click", () => { isCompactMode = !isCompactMode; renderLessonWords(); });
+    $("exportLessonAnkiBtn").addEventListener("click", () => exportAnkiCsv("lesson-" + (currentLessonId || "words") + ".csv", currentLessonWords));
+    $("printLessonBtn").addEventListener("click", () => window.print());
+    $("startListenBtn").addEventListener("click", () => {
+      setLessonTab("listen");
+      prepareListenDeck(getFilteredListenWords(currentLessonWords));
+      startOrToggleListening();
+    });
+
+    // Flashcards
+    $("flashcardEl").addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      fcFlipped = !fcFlipped;
+      $("flashcardEl").classList.toggle("is-flipped", fcFlipped);
+    });
+    $("fcFlipBtn").addEventListener("click", () => { fcFlipped = !fcFlipped; $("flashcardEl").classList.toggle("is-flipped", fcFlipped); });
+    $("fcPrevBtn").addEventListener("click", () => { fcIndex--; fcFlipped = false; renderFlashcard(); });
+    $("fcNextBtn").addEventListener("click", () => { fcIndex++; fcFlipped = false; renderFlashcard(); });
+    $("fcShuffleBtn").addEventListener("click", () => { fcDeck = shuffleArr(fcDeck); fcIndex = 0; fcFlipped = false; renderFlashcard(); });
+    $("fcSpeakBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcDeck[fcIndex]) speakText(fcDeck[fcIndex].en); });
+    $("fcTurtleBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcDeck[fcIndex]) speakText(fcDeck[fcIndex].en, { rate: 0.6 }); });
+    $("fcSpeakExBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcDeck[fcIndex] && fcDeck[fcIndex].example) speakText(fcDeck[fcIndex].example); });
+    $("fcBookmarkBtn").addEventListener("click", (e) => { e.stopPropagation(); if (fcDeck[fcIndex]) { toggleBookmark(fcDeck[fcIndex].id); renderFlashcard(); } });
+    const fcRate = (col) => {
+      if (!fcDeck[fcIndex]) return;
+      rateWord(fcDeck[fcIndex].id, col);
+      updateLessonStrengthBadge();
+      fcIndex++;
+      fcFlipped = false;
+      renderFlashcard();
+    };
+    $("fcRateRedBtn").addEventListener("click", () => fcRate("red"));
+    $("fcRateYellowBtn").addEventListener("click", () => fcRate("yellow"));
+    $("fcRateGreenBtn").addEventListener("click", () => fcRate("green"));
+
+    // Listen tab & mini player
+    $("listenPlayPauseBtn").addEventListener("click", startOrToggleListening);
+    $("miniToggleBtn").addEventListener("click", startOrToggleListening);
+    $("listenStopBtn").addEventListener("click", stopListening);
+    $("miniStopBtn").addEventListener("click", stopListening);
+    const stepListen = (delta) => {
+      if (!listenDeck.length) return;
+      listenIndex = (listenIndex + delta + listenDeck.length) % listenDeck.length;
+      if (listenPlaying && !listenPaused) {
+        listenRunToken++;
+        clearListenTimers();
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        runListenStep(listenRunToken);
+      } else {
+        renderListenStage();
+      }
+    };
+    $("listenPrevBtn").addEventListener("click", () => stepListen(-1));
+    $("miniPrevBtn").addEventListener("click", () => stepListen(-1));
+    $("listenNextBtn").addEventListener("click", () => stepListen(1));
+    $("miniNextBtn").addEventListener("click", () => stepListen(1));
+    $("listenTurtleBtn").addEventListener("click", () => { if (listenDeck[listenIndex]) speakText(listenDeck[listenIndex].en, { rate: 0.6 }); });
+    $("listenShuffleBtn").addEventListener("click", () => { listenDeck = shuffleArr(listenDeck); listenIndex = 0; renderListenStage(); });
+    $("listenShowMeaningCheck").addEventListener("change", () => { state.audio.showMeaning = $("listenShowMeaningCheck").checked; saveState(); renderListenStage(); });
+    $("listenOnlyUnlearnedCheck").addEventListener("change", () => {
+      state.audio.onlyUnlearned = $("listenOnlyUnlearnedCheck").checked;
+      saveState();
+      prepareListenDeck(getFilteredListenWords(currentLessonWords));
+    });
+
+    // Audio controls sync (modal + listen tab)
+    const updateAudio = (patch) => { Object.assign(state.audio, patch); saveState(); syncSettingsUI(); refreshVoices(); renderListenStage(); };
+    $("audioAccentSelect").addEventListener("change", () => updateAudio({ accent: $("audioAccentSelect").value }));
+    $("listenAccentSelect").addEventListener("change", () => updateAudio({ accent: $("listenAccentSelect").value }));
+    $("rateSlider").addEventListener("input", () => updateAudio({ rate: Number($("rateSlider").value) }));
+    $("listenRateSlider").addEventListener("input", () => updateAudio({ rate: Number($("listenRateSlider").value) }));
+    $("intervalSlider").addEventListener("input", () => updateAudio({ interval: Number($("intervalSlider").value) }));
+    $("listenIntervalSlider").addEventListener("input", () => updateAudio({ interval: Number($("listenIntervalSlider").value) }));
+    $("pitchSlider").addEventListener("input", () => updateAudio({ pitch: Number($("pitchSlider").value) }));
+    $("volumeSlider").addEventListener("input", () => updateAudio({ volume: Number($("volumeSlider").value) }));
+    $("listenVolSlider").addEventListener("input", () => updateAudio({ volume: Number($("listenVolSlider").value) }));
+    $("repeatSelect").addEventListener("change", () => updateAudio({ repeat: Number($("repeatSelect").value) }));
+    $("listenRepeatSelect").addEventListener("change", () => updateAudio({ repeat: Number($("listenRepeatSelect").value) }));
+    $("audioSeqSelect").addEventListener("change", () => updateAudio({ seq: $("audioSeqSelect").value }));
+    $("listenSeqSelect").addEventListener("change", () => updateAudio({ seq: $("listenSeqSelect").value }));
+    $("listenSleepSelect").addEventListener("change", () => { listenSleepEnd = 0; updateAudio({ sleep: Number($("listenSleepSelect").value) }); });
+    $("autoplayCheck").addEventListener("change", () => updateAudio({ autoplay: $("autoplayCheck").checked }));
+    $("testVoiceBtn").addEventListener("click", () => speakText("Hello, welcome to vocabulary practice."));
+    $("resetVoiceBtn").addEventListener("click", () => updateAudio({ accent: "ALL", voiceURI: "", rate: 1, interval: 2, pitch: 1, volume: 1, repeat: 1, seq: "word", autoplay: true }));
+
+    // Custom voice dropdown
+    $("voiceTrigger").addEventListener("click", () => {
+      const m = $("voiceMenu");
+      const open = m.hidden;
+      m.hidden = !open;
+      $("voiceTrigger").setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#voiceDropdown")) {
+        $("voiceMenu").hidden = true;
+        $("voiceTrigger").setAttribute("aria-expanded", "false");
+      }
+    });
+
+    // Practice tab games
+    const pracGame = (mode, count) => {
+      const pool = getGamePool(currentLessonWords, $("practiceFilterSelect").value);
+      startGame("gameArena", pool, mode, count);
+    };
+    $("practiceQuiz5Btn").addEventListener("click", () => pracGame("quiz", 5));
+    $("practiceQuiz10Btn").addEventListener("click", () => pracGame("quiz", 10));
+    $("practiceReverseBtn").addEventListener("click", () => pracGame("reverse", 5));
+    $("practiceAudioQuizBtn").addEventListener("click", () => pracGame("audio", 5));
+    $("practiceFillBtn").addEventListener("click", () => pracGame("fill", 5));
+    $("practiceMatchBtn").addEventListener("click", () => pracGame("match", 4));
+    $("practiceSpellBtn").addEventListener("click", () => pracGame("spell", 5));
+    $("practiceSpeedBtn").addEventListener("click", () => pracGame("speed", 5));
+
+    // Settings modal
+    $("perfModeSelect").addEventListener("change", () => { state.perf = $("perfModeSelect").value; saveState(); applyThemeAndColors(); });
+    $("dailyGoalSelect").addEventListener("change", () => { state.dailyGoal = Number($("dailyGoalSelect").value) || 20; saveState(); renderStats(); renderShareCard(); });
+    $("fontSizeSelect").addEventListener("change", () => { state.fontSize = $("fontSizeSelect").value; saveState(); applyThemeAndColors(); });
+
+    ["primary", "secondary"].forEach((kind) => {
+      $(kind + "Picker").addEventListener("input", () => setCustomColor(kind, $(kind + "Picker").value));
+      $(kind + "HexInput").addEventListener("change", () => setCustomColor(kind, $(kind + "HexInput").value));
+      [kind + "RInput", kind + "GInput", kind + "BInput"].forEach((id) => {
+        $(id).addEventListener("input", () => {
+          const hex = rgbToHex($(kind + "RInput").value, $(kind + "GInput").value, $(kind + "BInput").value);
+          setCustomColor(kind, hex);
+        });
+      });
+    });
+    $("resetColorsBtn").addEventListener("click", () => {
+      state.colorsCustom = false;
+      state.colors = { ...DEFAULT_COLORS_DARK };
+      saveState();
+      applyThemeAndColors();
+      renderShareCard();
+    });
+
+    const visBindings = [
+      ["visPhoneticCheck", "phonetic"],
+      ["visExampleCheck", "example"],
+      ["visExampleArCheck", "exampleAr"],
+      ["visPosCheck", "pos"],
+      ["visRootCheck", "root"],
+      ["visMnemonicCheck", "mnemonic"]
+    ];
+    visBindings.forEach(([id, key]) => {
+      $(id).addEventListener("change", () => { state.vis[key] = $(id).checked; saveState(); renderLessonWords(); renderFlashcard(); });
+    });
+
+    $("saveReminderBtn").addEventListener("click", () => {
+      state.reminder.enabled = $("reminderEnableCheck").checked;
+      state.reminder.time = $("reminderTimeInput").value || "20:00";
+      saveState();
+      showToast(state.lang === "ar" ? "تم حفظ التذكير" : "Reminder saved");
+    });
+
+    // Share card actions
+    $("downloadShareBtn").addEventListener("click", () => {
+      renderShareCard();
+      const canvas = $("shareCanvas");
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = el("a", { href: url, download: "vocabulary-progress.png" });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    });
+    $("nativeShareBtn").addEventListener("click", () => {
+      renderShareCard();
+      const canvas = $("shareCanvas");
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], "vocabulary-progress.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ title: "vocabulary", files: [file] }); } catch {}
+        } else {
+          showToast(state.lang === "ar" ? "استخدم زر تحميل PNG" : "Use Download PNG button");
+        }
+      });
+    });
+
+    // Sync Modal
+    $("saveProfileBtn").addEventListener("click", () => {
+      state.profile.displayName = ($("profileDisplayName").value || "Learner").trim();
+      state.profile.avatarLetter = ($("profileAvatarLetter").value || state.profile.displayName.slice(0, 1) || "U").trim().slice(0, 2);
+      saveState();
+      $("headerAvatarText").textContent = state.profile.avatarLetter.toUpperCase();
+      renderShareCard();
+      $("profileMsg").className = "status-msg ok";
+      $("profileMsg").textContent = state.lang === "ar" ? "تم حفظ الاسم والرمز" : "Profile saved";
+    });
+    $("signInUsernameBtn").addEventListener("click", () => handleAccountAuth($("usernameInput").value, $("passwordInput").value, false, $("modalAuthMsg")));
+    $("signUpUsernameBtn").addEventListener("click", () => handleAccountAuth($("usernameInput").value, $("passwordInput").value, true, $("modalAuthMsg")));
     $("signOutBtn").addEventListener("click", async () => {
-      await window.VocabSync.signOut("manual");
-      currentUser = null;
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.signOut === "function") try { await sync.signOut(); } catch {}
+      saveSession(null);
       $("syncModal").hidden = true;
-      showAuthPage(true);
+      enterAuthScreen();
     });
-    $("exportJsonBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "vocabulary-backup.json";
-      a.click();
-      window.VocabSync.logActivity("export_json", "Backup downloaded");
+    $("googleSignInBtn").addEventListener("click", async () => {
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.signInWithGoogle === "function") await sync.signInWithGoogle();
+      else showToast(state.lang === "ar" ? "Google OAuth غير مفعّل محلياً" : "Google OAuth unavailable", "warning");
     });
+    $("magicLinkBtn").addEventListener("click", async () => {
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.sendMagicLink === "function") {
+        await sync.sendMagicLink($("magicEmail").value);
+        $("magicMsg").textContent = state.lang === "ar" ? "تم إرسال الرابط" : "Link sent";
+      } else {
+        $("magicMsg").textContent = state.lang === "ar" ? "الخدمة غير مفعّلة حالياً" : "Service unavailable";
+      }
+    });
+    $("checkSyncCodeBtn").addEventListener("click", () => {
+      const code = ($("syncCodeInput").value || "").trim();
+      $("syncCodeMsg").textContent = code
+        ? (state.lang === "ar" ? "صيغة الرمز جاهزة: " : "Code ready: ") + code
+        : (state.lang === "ar" ? "أدخل رمز مزامنة أولاً" : "Enter a sync code first");
+    });
+    $("useSyncCodeBtn").addEventListener("click", async () => {
+      const code = ($("syncCodeInput").value || "").trim();
+      if (!code) return;
+      state.syncCode = code;
+      saveState();
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.syncWithCode === "function") {
+        try { await sync.syncWithCode(code, state); } catch {}
+      }
+      $("syncCodeMsg").className = "status-msg ok";
+      $("syncCodeMsg").textContent = state.lang === "ar" ? "تم حفظ رمز المزامنة" : "Sync code saved";
+    });
+    $("exportJsonBtn").addEventListener("click", () => downloadFile("vocabulary-backup-" + todayStr(0) + ".json", JSON.stringify(state, null, 2), "application/json"));
     $("importJsonBtn").addEventListener("click", () => $("importJsonInput").click());
     $("importJsonInput").addEventListener("change", (e) => {
-      const f = e.target.files && e.target.files[0];
-      if (!f || f.size > 5 * 1024 * 1024) return setStatus("backupMsg", "ملف غير صالح أو حجمه أكبر من 5MB.", "error");
-      const r = new FileReader();
-      r.onload = () => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
         try {
-          const parsed = window.VocabSync.sanitizeObject(JSON.parse(String(r.result || "{}")));
-          state = Object.assign(defaultState(), parsed);
+          const parsed = JSON.parse(String(reader.result));
+          state = { ...defaultState(), ...parsed };
           saveState();
-          applyThemeAndPrefs();
-          renderHome();
-          setStatus("backupMsg", "تم استيراد النسخة الاحتياطية.", "success");
-        } catch (_) {
-          setStatus("backupMsg", "تعذر قراءة ملف JSON.", "error");
+          rebuildWordIndex();
+          renderAll();
+          $("backupMsg").className = "status-msg ok";
+          $("backupMsg").textContent = state.lang === "ar" ? "تم استيراد النسخة الاحتياطية" : "Backup imported";
+        } catch {
+          $("backupMsg").className = "status-msg error";
+          $("backupMsg").textContent = state.lang === "ar" ? "ملف JSON غير صالح" : "Invalid JSON file";
         }
       };
-      r.readAsText(f);
+      reader.readAsText(file);
+    });
+    $("exportAllAnkiBtn").addEventListener("click", () => {
+      const bm = Object.keys(state.bookmarks).map((id) => wordMap[id]).filter(Boolean);
+      exportAnkiCsv("vocabulary-bookmarks.csv", bm);
     });
 
-    // Bottom nav
-    document.querySelectorAll("#bottomNav button").forEach((b) => {
-      b.addEventListener("click", () => {
-        const nav = b.getAttribute("data-nav");
-        if (nav === "home") showSection("homeView");
-        if (nav === "levels") { showSection("homeView"); $("levelsSection").scrollIntoView({ behavior: "smooth" }); }
-        if (nav === "bookmarks") openCollection("bookmarks");
-        if (nav === "audio") { $("audioModal").hidden = false; populateVoiceMenu(); }
-      });
-    });
+    // Command palette input
+    $("cmdInput").addEventListener("input", () => renderCommandPalette($("cmdInput").value));
 
-    // Keyboard shortcuts
+    // Global Keyboard Shortcuts
     document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName || "").toLowerCase();
+      const inInput = tag === "input" || tag === "textarea" || tag === "select";
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        openCmdPalette();
+        if (!$("appShell").hidden) {
+          $("cmdPaletteModal").hidden = false;
+          renderCommandPalette("");
+          $("cmdInput").focus();
+        }
+        return;
       }
       if (e.key === "Escape") {
-        ["audioModal", "settingsModal", "syncModal", "cmdPaletteModal", "activityLogModal"].forEach((id) => {
-          const el = $(id);
-          if (el) el.hidden = true;
-        });
+        document.querySelectorAll(".overlay").forEach((ov) => { ov.hidden = true; });
+        if (document.body.classList.contains("focus-mode")) {
+          document.body.classList.remove("focus-mode");
+          $("exitFocusBtn").hidden = true;
+        }
+        return;
+      }
+      if (inInput || currentView !== "lesson" || $("tabFlashcards").hidden) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        if (fcDeck[fcIndex]) speakText(fcDeck[fcIndex].en);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        fcFlipped = !fcFlipped;
+        $("flashcardEl").classList.toggle("is-flipped", fcFlipped);
+      } else if (e.key === "ArrowRight") {
+        fcIndex += state.lang === "ar" ? -1 : 1;
+        fcFlipped = false;
+        renderFlashcard();
+      } else if (e.key === "ArrowLeft") {
+        fcIndex += state.lang === "ar" ? 1 : -1;
+        fcFlipped = false;
+        renderFlashcard();
       }
     });
 
-    window.VocabAudio.onChange(renderListenStage);
+    window.addEventListener("hashchange", routeFromHash);
   }
 
-  async function init() {
-    initColorPresets();
-    applyThemeAndPrefs();
+  /* Init */
+  function init() {
+    applyI18n();
+    applyThemeAndColors();
     bindEvents();
-    await loadData();
+    startReminderMonitor();
+    if ("speechSynthesis" in window) {
+      refreshVoices();
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
 
-    const sess = await window.VocabSync.getSession();
-    const info = window.VocabSync.getSessionInfo();
-    if (sess && !info.expired) {
-      currentUser = sess.user;
-      if (!info.active) window.VocabSync.markSessionStart();
-      showAuthPage(false);
-      startSessionWatcher();
-      renderHome();
-    } else if (window.VocabSync.isGuestMode() && !info.expired) {
-      showAuthPage(false);
-      startSessionWatcher();
-      renderHome();
+    if (session) {
+      enterAppShell();
     } else {
-      if (info.expired) await window.VocabSync.signOut("timeout_1h");
-      showAuthPage(true);
+      enterAuthScreen();
     }
   }
 
