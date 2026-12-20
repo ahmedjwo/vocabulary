@@ -1,4 +1,4 @@
-const SVG_NS = "http://www.w3.org/2000/svg";
+﻿const SVG_NS = "http://www.w3.org/2000/svg";
 
 function createSvgElement(tag, attrs = {}) {
   const el = document.createElementNS(SVG_NS, tag);
@@ -242,8 +242,8 @@ function updateAuthUI(session) {
 
   if (session && session.user) {
     const email = session.user.email || "";
-    const displayName = email.endsWith("@users.vocabulary.local")
-      ? email.replace("@users.vocabulary.local", "")
+    const displayName = email.endsWith("@vocab.app")
+      ? email.replace("@vocab.app", "")
       : email;
     if (signedInUser) signedInUser.textContent = displayName || "مستخدم مسجل";
     if (signedInBox) signedInBox.hidden = false;

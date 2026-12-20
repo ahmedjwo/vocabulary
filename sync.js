@@ -1,4 +1,4 @@
-window.VocabSync = {
+﻿window.VocabSync = {
   client: null,
   MAX_BACKUP_BYTES: 5 * 1024 * 1024,
   MAX_BACKUP_KEYS: 200,
@@ -70,7 +70,7 @@ window.VocabSync = {
   usernameToEmail(username) {
     const check = this.validateUsername(username);
     if (!check.ok) throw new Error(check.error);
-    return `${check.value}@users.vocabulary.local`;
+    return `${check.value}@vocab.app`;
   },
 
   toggleOtherOptions() {
@@ -102,7 +102,7 @@ window.VocabSync = {
     if (!u.ok) throw new Error(u.error);
     const p = this.validatePassword(password);
     if (!p.ok) throw new Error(p.error);
-    const email = `${u.value}@users.vocabulary.local`;
+    const email = `${u.value}@vocab.app`;
     return await this.client.auth.signUp({ email, password: p.value });
   },
 
@@ -112,7 +112,7 @@ window.VocabSync = {
     if (!u.ok) throw new Error(u.error);
     const p = this.validatePassword(password);
     if (!p.ok) throw new Error(p.error);
-    const email = `${u.value}@users.vocabulary.local`;
+    const email = `${u.value}@vocab.app`;
     return await this.client.auth.signInWithPassword({ email, password: p.value });
   },
 
