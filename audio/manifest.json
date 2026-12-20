@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "version": 1,
+  "fallbackToSpeechSynthesis": true,
+  "defaultPitch": 1.0,
+  "pathTemplate": "audio/{accent}/{gender}/{slug}.mp3",
+  "voices": [
+    { "accent": "en-US", "gender": "male", "label": "US Male" },
+    { "accent": "en-US", "gender": "female", "label": "US Female" },
+    { "accent": "en-GB", "gender": "male", "label": "GB Male" },
+    { "accent": "en-GB", "gender": "female", "label": "GB Female" }
+  ],
+  "files": {}
+}

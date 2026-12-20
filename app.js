@@ -1154,6 +1154,11 @@
       return Promise.resolve();
     }
     const o = opts || {};
+    if (window.VocabMediaSlots && window.VocabMediaSlots.tryPlaySync) {
+      const mp3Acc = state.audio.accent === "UK" ? "en-GB" : "en-US";
+      const mp3Gen = (state.audio && state.audio.gender) || "female";
+      if (window.VocabMediaSlots.tryPlaySync(clean, mp3Acc, mp3Gen)) return Promise.resolve();
+    }
     if (!o.keepQueue) window.speechSynthesis.cancel();
     return new Promise((resolve) => {
       try {
@@ -1594,6 +1599,8 @@
   }
 
   function renderLevelView(meta, lvl) {
+    window.__b2ActiveLevel = { meta, lvl };
+    if (window.VocabStudyEngine && window.VocabStudyEngine.mountLevelHeader) window.VocabStudyEngine.mountLevelHeader();
     const st = getLevelStats(meta);
     $("levelViewProgressFill").style.width = st.pct + "%";
     $("levelViewMeta").textContent = state.lang === "ar"
@@ -1614,7 +1621,7 @@
 
       grid.appendChild(el("button", {
         type: "button",
-        class: "lesson-card" + (done ? " is-done" : ""),
+        class: "lesson-card" + (done ? " is-done" : ""), "data-level-id": lvl.id, "data-lesson-id": les.id,
         onClick: () => openLesson(lvl.id, les.id)
       }, [
         el("div", { class: "level-card-head" }, [
@@ -1631,6 +1638,7 @@
         ])
       ]));
     });
+    if (window.VocabStudyEngine && window.VocabStudyEngine.decorateLessonsGrid) window.VocabStudyEngine.decorateLessonsGrid(lvl, meta);
   }
 
   async function openLesson(levelId, lessonId, skipHash) {
@@ -2157,7 +2165,7 @@
     return copy;
   }
 
-  function recordQuizOutcome(word, isCorrect) {
+  function recordQuizOutcome(word, isCorrect, skill) {
     state.quizStats.total++;
     if (isCorrect) {
       state.quizStats.correct++;
@@ -2166,11 +2174,32 @@
       state.mistakes[word.id] = (state.mistakes[word.id] || 0) + 1;
       state.srs[word.id] = { interval: 0, reps: 0, dueAt: Date.now() };
     }
+    if (window.VocabMediaSlots && window.VocabMediaSlots.recordWordAttempt) {
+      window.VocabMediaSlots.recordWordAttempt((word && (word.id || word.en)) || "", skill || "quiz", Boolean(isCorrect));
+    }
     saveState();
     renderStats();
     renderAnalytics();
     renderShareCard();
   }
+  window.VocabB2 = {
+    getState: () => state,
+    getLessonWords: () => (Array.isArray(currentLessonWords) ? currentLessonWords.slice() : []),
+    getActiveLevel: () => window.__b2ActiveLevel || null,
+    openLesson: (levelId, lessonId) => openLesson(levelId, lessonId),
+    completeLesson: (levelId, lessonId) => {
+      state.completedLessons[getLessonKey(levelId, lessonId)] = true;
+      saveState();
+      renderStats();
+      renderAnalytics();
+      renderLevelsGrid();
+      if (window.__b2ActiveLevel && window.__b2ActiveLevel.lvl && window.__b2ActiveLevel.lvl.id === levelId) {
+        renderLevelView(window.__b2ActiveLevel.meta, window.__b2ActiveLevel.lvl);
+      }
+    },
+    speak: (txt, opts) => speakText(txt, opts),
+    recordOutcome: (wordObj, isCorrect, skill) => recordQuizOutcome(wordObj, isCorrect, skill)
+  };
 
   function startGame(arenaId, words, mode, count) {
     stopActiveGames();

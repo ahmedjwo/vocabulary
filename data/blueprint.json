@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "targetTotalWords": 15000,
+  "wordsPerLesson": 20,
+  "totalLessons": 750,
+  "statusNote": "Full word banks are deferred until UI and 40 question methods are finalized.",
+  "levels": [
+    { "id": "a1", "file": "data/a1.json", "targetWords": 1500, "targetLessons": 75, "status": "demo-40-words" },
+    { "id": "a2", "file": "data/a2.json", "targetWords": 2000, "targetLessons": 100, "status": "pending" },
+    { "id": "b1", "file": "data/b1.json", "targetWords": 2500, "targetLessons": 125, "status": "pending" },
+    { "id": "b2", "file": "data/b2.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" },
+    { "id": "c1", "file": "data/c1.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" },
+    { "id": "c2", "file": "data/c2.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" }
+  ]
+}
