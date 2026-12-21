@@ -1,22 +1,24 @@
-/* === UI POLISH, UNIFIED SPACING, AMOLED THEME & STUDY TOOLS (v9) === */
+/* === UI POLISH v10: CALM LIGHT/DARK, OLED QUIET REVIEW, CLEAN LESSON BAR, SMART AUDIO === */
 :root {
+  color-scheme: light;
   --p-bg: #f6f7f9;
   --p-surface: #ffffff;
-  --p-surface-2: #f0f2f5;
-  --p-surface-3: #e7ebf0;
-  --p-border: #d4d8e0;
-  --p-border-strong: #9ca3af;
+  --p-surface-2: #f1f3f6;
+  --p-surface-3: #e8ecf1;
+  --p-border: #dde2ea;
+  --p-border-strong: #b8c1cf;
   --p-text: #111827;
-  --p-muted: #4b5563;
+  --p-muted: #5b6472;
   --p-accent: #10b981;
   --p-accent-text: #047857;
-  --p-accent-soft: rgba(16, 185, 129, 0.14);
-  --p-warn: #d97706;
-  --p-warn-soft: rgba(245, 158, 11, 0.15);
+  --p-accent-soft: rgba(16, 185, 129, 0.09);
+  --p-accent-ring: rgba(16, 185, 129, 0.42);
+  --p-warn: #b45309;
+  --p-warn-soft: rgba(245, 158, 11, 0.12);
   --p-danger: #dc2626;
-  --p-danger-soft: rgba(239, 68, 68, 0.13);
+  --p-danger-soft: rgba(239, 68, 68, 0.11);
   --p-info: #2563eb;
-  --p-info-soft: rgba(59, 130, 246, 0.12);
+  --p-info-soft: rgba(59, 130, 246, 0.10);
   --p-gap: 10px;
   --p-radius-lg: 14px;
   --p-radius-sm: 10px;
@@ -27,29 +29,31 @@ html[data-theme="dark"],
 body.dark,
 html.dark,
 [data-theme="dark"] {
+  color-scheme: dark;
   --p-bg: #000000;
   --p-surface: #0b0b0e;
-  --p-surface-2: #121217;
-  --p-surface-3: #18181f;
-  --p-border: #2a2a33;
-  --p-border-strong: #464655;
+  --p-surface-2: #14141a;
+  --p-surface-3: #1c1c24;
+  --p-border: #272732;
+  --p-border-strong: #3f3f4f;
   --p-text: #f4f4f6;
   --p-muted: #a1a1aa;
   --p-accent: #10b981;
-  --p-accent-text: #34d399;
-  --p-accent-soft: rgba(16, 185, 129, 0.15);
+  --p-accent-text: #6ee7b7;
+  --p-accent-soft: rgba(16, 185, 129, 0.14);
+  --p-accent-ring: rgba(16, 185, 129, 0.55);
   --p-warn: #fbbf24;
-  --p-warn-soft: rgba(245, 158, 11, 0.16);
+  --p-warn-soft: rgba(245, 158, 11, 0.15);
   --p-danger: #f87171;
-  --p-danger-soft: rgba(239, 68, 68, 0.16);
+  --p-danger-soft: rgba(239, 68, 68, 0.15);
   --p-info: #60a5fa;
-  --p-info-soft: rgba(59, 130, 246, 0.15);
+  --p-info-soft: rgba(59, 130, 246, 0.14);
   --bg: #000000 !important;
   --surface: #0b0b0e !important;
-  --surface-2: #121217 !important;
-  --surface-3: #18181f !important;
-  --border: #2a2a33 !important;
-  --border-strong: #464655 !important;
+  --surface-2: #14141a !important;
+  --surface-3: #1c1c24 !important;
+  --border: #272732 !important;
+  --border-strong: #3f3f4f !important;
   --text: #f4f4f6 !important;
   --muted: #a1a1aa !important;
 }
@@ -79,7 +83,7 @@ main,
   min-width: 0;
 }
 
-/* إصلاح أيقونة الشمس والقمر والعناصر المخفية */
+/* إصلاح العناصر المخفية والأيقونات */
 #themeIconSun[hidden],
 #themeIconMoon[hidden],
 svg[hidden],
@@ -87,8 +91,9 @@ svg[hidden],
   display: none !important;
 }
 
-/* إخفاء الأقسام المكررة وشريط الاختبارات القديم دون ترك فراغ في الشبكة */
-.p-clean-hidden {
+.p-clean-hidden,
+.p-moved-hidden,
+.p-hide-speedometer {
   display: none !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -123,7 +128,9 @@ input[type="number"],
   font-family: var(--p-num-font) !important;
 }
 
-/* توحيد البطاقات والأزرار في الوضع الداكن (AMOLED واضح بحدود مقروءة) */
+/* ============================================================
+   1) ألوان هادئة وموحّدة في الوضع الفاتح والداكن بدون «ترقيع أخضر»
+   ============================================================ */
 html[data-theme="dark"] .level-card,
 html[data-theme="dark"] .lesson-card,
 html[data-theme="dark"] .word-card,
@@ -131,34 +138,94 @@ html[data-theme="dark"] .card,
 html[data-theme="dark"] .panel,
 html[data-theme="dark"] .modal-content,
 html[data-theme="dark"] .quiz-option,
-html[data-theme="dark"] button:not(.b2-toggle.is-on):not(.b2-cat-toggle.is-on):not(.b2-cat-toggle.is-partial):not(.is-ok):not(.is-bad):not(.is-recording):not(.p-goal-done-badge):not(.p-undo-btn) {
+html[data-theme="dark"] button:not(.b2-toggle.is-on):not(.b2-cat-toggle.is-on):not(.b2-cat-toggle.is-partial):not(.is-ok):not(.is-bad):not(.is-recording):not(.p-undo-btn):not(.p-rate-dot-btn):not(.p-primary-soft):not(.b2-primary-btn):not(.p-bottom-tab-clean) {
   background: var(--p-surface) !important;
   color: var(--p-text) !important;
   border: 1px solid var(--p-border) !important;
   box-shadow: none !important;
 }
 
-html[data-theme="dark"] button:hover:not(:disabled),
+html[data-theme="dark"] button:hover:not(:disabled):not(.p-rate-dot-btn),
 html[data-theme="dark"] .level-card:hover,
 html[data-theme="dark"] .lesson-card:hover {
   border-color: var(--p-border-strong) !important;
   background: var(--p-surface-2) !important;
 }
 
-/* حالة التفعيل */
-button.is-active,
-button.is-selected,
-button[aria-pressed="true"],
+/* حالة التفعيل الهادئة (ممنوع الإطار الأخضر الصارخ العشوائي) */
+button.is-active:not(header button):not(.icon-only):not(.p-rate-dot-btn):not(.bottom-nav button):not(#bottomNav button):not(.nav-item):not([role="tab"]),
+button.is-selected:not(header button):not(.icon-only):not(.p-rate-dot-btn):not(.bottom-nav button):not(#bottomNav button):not(.nav-item):not([role="tab"]),
+button[aria-pressed="true"]:not(header button):not(.icon-only):not(.p-rate-dot-btn):not(.bottom-nav button):not(#bottomNav button):not(.nav-item):not([role="tab"]),
 .b2-tab-btn.is-active,
 .lesson-tab.is-active,
 .p-pill.is-active {
-  border-color: var(--p-accent) !important;
-  box-shadow: 0 0 0 1px var(--p-accent) inset !important;
+  border-color: var(--p-accent-ring) !important;
   background: var(--p-accent-soft) !important;
   color: var(--p-text) !important;
+  box-shadow: none !important;
 }
 
-input,
+/* أزرار الشريط العلوي (إيقاف الإطار الأخضر العشوائي حول زر الإحصائيات وغيره) */
+header button,
+.topbar button,
+#appHeader button {
+  box-shadow: none !important;
+}
+header button.is-active,
+header button[aria-pressed="true"],
+.topbar button.is-active,
+.topbar button[aria-pressed="true"],
+header button.p-header-calm-active,
+#appHeader button.is-active {
+  border-color: var(--p-border-strong) !important;
+  background: var(--p-surface-3) !important;
+  color: var(--p-text) !important;
+  box-shadow: none !important;
+}
+
+/* شريط التنقل السفلي — خط علوي رفيع أنيق بدل المستطيل الأخضر الضخم */
+nav.bottom-nav button,
+#bottomNav button,
+.bottom-nav .nav-item,
+.bottom-nav a,
+[data-nav-tab] {
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  position: relative;
+}
+nav.bottom-nav button.is-active,
+nav.bottom-nav button[aria-current="page"],
+#bottomNav button.is-active,
+#bottomNav button[aria-current="page"],
+.bottom-nav .nav-item.is-active,
+.bottom-nav a.is-active,
+[data-nav-tab].is-active {
+  background: rgba(16, 185, 129, 0.06) !important;
+  color: var(--p-accent-text) !important;
+  border: none !important;
+  box-shadow: inset 0 2px 0 var(--p-accent) !important;
+}
+
+/* أزرار أساسية متزنة */
+.b2-primary-btn,
+.p-primary-soft {
+  background: var(--p-accent-soft) !important;
+  color: var(--p-accent-text) !important;
+  border: 1px solid var(--p-accent-ring) !important;
+  font-weight: 700;
+  border-radius: var(--p-radius-sm);
+  cursor: pointer;
+}
+html[data-theme="dark"] .b2-primary-btn,
+html[data-theme="dark"] .p-primary-soft {
+  background: rgba(16, 185, 129, 0.16) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
+}
+
+/* حقول الإدخال */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 textarea,
 select {
   background: var(--p-surface-2) !important;
@@ -167,8 +234,39 @@ select {
   border-radius: var(--p-radius-sm);
 }
 
+/* شريط السلايدر (Range) بشكل نظيف في الوضع الفاتح والداكن */
+input[type="range"] {
+  accent-color: var(--p-accent);
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--p-border-strong);
+}
+input[type="range"]::-webkit-slider-thumb {
+  margin-top: -6px;
+}
+
+/* وضع التركيز التلقائي داخل البطاقات أو جلسات الاختبار (يخفي التشتيت العلوي) */
+body.p-focus-mode header,
+body.p-focus-mode .topbar,
+body.p-focus-mode #appHeader,
+body.p-focus-mode nav.bottom-nav,
+body.p-focus-mode #bottomNav,
+body.p-focus-mode .bottom-nav {
+  display: none !important;
+}
+body.p-focus-mode main,
+body.p-focus-mode #lessonView {
+  padding-top: 8px !important;
+  padding-bottom: 18px !important;
+}
+
 /* ============================================================
-   1) ترتيب الصفحة الرئيسية (البحث أعلى + كلمة اليوم ومهمة اليوم جنب بعض)
+   2) ترتيب الصفحة الرئيسية (البحث أعلى + كلمة اليوم ومهمة اليوم جنب بعض)
    ============================================================ */
 main > section,
 main > div {
@@ -196,13 +294,13 @@ main > div {
   font-weight: 600;
   background: var(--p-warn-soft);
   color: var(--p-warn);
-  border-bottom: 1px solid rgba(245, 158, 11, 0.4);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.35);
 }
 #pOfflineBar[hidden] {
   display: none !important;
 }
 
-/* شريط الترحيب المضغوط + شريط حالة الهدف اليومي */
+/* شريط الترحيب المضغوط */
 #pWelcomeBanner {
   width: 100%;
   margin: 0 0 var(--p-gap) !important;
@@ -232,7 +330,7 @@ main > div {
   padding: 9px 14px;
   border-radius: var(--p-radius-sm);
   background: var(--p-accent-soft);
-  border: 1px solid var(--p-accent);
+  border: 1px solid var(--p-accent-ring);
   color: var(--p-accent-text);
   display: flex;
   align-items: center;
@@ -245,7 +343,7 @@ main > div {
   display: none !important;
 }
 .p-goal-bar-done {
-  border-color: var(--p-accent) !important;
+  border-color: var(--p-accent-ring) !important;
   background: var(--p-accent-soft) !important;
 }
 .p-goal-bar-done .progress-fill,
@@ -254,7 +352,7 @@ main > div {
   background: var(--p-accent) !important;
 }
 
-/* حاوية البحث الفوري في أعلى الصفحة الرئيسية */
+/* البحث الفوري أعلى الصفحة الرئيسية */
 .p-search-top {
   width: 100% !important;
   max-width: 100% !important;
@@ -281,18 +379,15 @@ main > div {
   margin: 0 0 var(--p-gap) !important;
   clear: both;
 }
-
 .p-hero-pair.is-single {
   grid-template-columns: minmax(0, 1fr) !important;
 }
-
 .p-hero-slot {
   width: 100% !important;
   min-width: 0 !important;
   display: flex !important;
   flex-direction: column !important;
 }
-
 .p-hero-slot > * {
   width: 100% !important;
   max-width: 100% !important;
@@ -305,7 +400,6 @@ main > div {
   box-sizing: border-box !important;
 }
 
-/* منع أي شبكة أصلية فارغة العمود بعد إخفاء البطاقة المجاورة */
 .p-collapse-grid {
   display: block !important;
   grid-template-columns: minmax(0, 1fr) !important;
@@ -324,7 +418,6 @@ main > div {
   margin: 0 !important;
 }
 
-/* تنظيم أزرار كلمات «مهمة اليوم السريعة» داخل نصف العرض دون قص */
 .p-hero-slot [class*="daily"] .words,
 .p-hero-slot .daily-words,
 .p-hero-slot .quick-words,
@@ -334,7 +427,6 @@ main > div {
   gap: 6px !important;
   width: 100% !important;
 }
-
 .p-hero-slot [class*="daily"] button,
 .p-hero-slot .daily-word,
 .p-hero-slot .task-word {
@@ -346,7 +438,6 @@ main > div {
   border-radius: var(--p-radius-sm) !important;
 }
 
-/* شريط الأدوات السريع بالرئيسية (المراجعة الصامتة + نسخ الكلمات الصعبة) */
 #pHomeQuickTools {
   width: 100%;
   display: flex;
@@ -356,10 +447,10 @@ main > div {
   margin: 0 0 var(--p-gap) !important;
 }
 #pHomeQuickTools button {
-  min-height: 38px;
+  min-height: 36px;
   padding: 6px 12px;
   border-radius: var(--p-radius-sm);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -376,7 +467,7 @@ main > div {
   }
 }
 
-/* ترتيب شبكة المستويات A1 - C2 */
+/* شبكة المستويات A1 - C2 */
 #levelsGrid {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -386,7 +477,6 @@ main > div {
   align-items: stretch;
   width: 100%;
 }
-
 #levelsGrid .level-card {
   margin: 0 !important;
   padding: 12px 14px !important;
@@ -397,14 +487,12 @@ main > div {
   gap: 8px;
   min-width: 0;
 }
-
 #levelsGrid .level-card .progress,
 #levelsGrid .level-card .progress-bar,
 #levelsGrid .level-card [class*="progress-track"] {
   height: 5px !important;
   border-radius: 999px !important;
 }
-
 @media (max-width: 720px) {
   #levelsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -416,13 +504,166 @@ main > div {
 }
 
 /* ============================================================
-   2) بطاقات الكلمات، وسم جديدة/مراجعة، سطر الإتقان الصغير
+   3) شريط الدرس المنظّم (سطر واحد: ابدأ أسئلة + البطاقات + المزيد ▾)
+   ============================================================ */
+.p-lesson-clean-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 10px !important;
+  position: relative;
+  z-index: 40;
+}
+.p-lesson-clean-bar > button {
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: var(--p-radius-sm);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.p-lesson-clean-bar .p-more-wrap {
+  position: relative;
+  margin-inline-start: auto;
+}
+.p-more-btn {
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: var(--p-radius-sm);
+  background: var(--p-surface-2);
+  color: var(--p-text);
+  border: 1px solid var(--p-border);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.p-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-end: 0;
+  min-width: 220px;
+  max-width: min(290px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow-y: auto;
+  z-index: 1600;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  border-radius: var(--p-radius-lg);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+}
+html[data-theme="dark"] .p-more-menu {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+}
+.p-more-menu[hidden] {
+  display: none !important;
+}
+.p-more-item {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--p-text) !important;
+  text-align: start;
+  font-size: 0.86rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+.p-more-item:hover {
+  background: var(--p-surface-2) !important;
+  border-color: var(--p-border) !important;
+}
+.p-more-sep {
+  height: 1px;
+  background: var(--p-border);
+  margin: 4px 6px;
+}
+
+/* خانة الفلترة الموحّدة الهادئة (الكل / الصعبة / الجديدة) */
+.p-unified-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-border);
+  margin: 0 0 10px;
+}
+.p-uf-btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--p-muted) !important;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+.p-uf-btn.is-active {
+  background: var(--p-surface) !important;
+  color: var(--p-text) !important;
+  border-color: var(--p-border-strong) !important;
+}
+
+/* شريط المستوى الموحّد */
+.b2-toolbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  gap: 8px !important;
+  padding: 4px 0 8px !important;
+  scrollbar-width: none;
+  width: 100%;
+}
+.b2-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.b2-tb-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 38px;
+  border-radius: var(--p-radius-sm) !important;
+}
+
+#pResumeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  background: var(--p-info-soft);
+  color: var(--p-info);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  margin: 0 0 8px;
+}
+
+/* ============================================================
+   4) بطاقات الكلمات + إصلاح نقاط التقييم الدائرية الصغيرة (بدون أشرطة!)
    ============================================================ */
 .flashcard,
 .b2-smart-card,
 .word-card {
   border-radius: var(--p-radius-lg) !important;
-  padding: 18px 14px !important;
+  padding: 16px 14px !important;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -445,14 +686,66 @@ main > div {
   width: 100%;
 }
 
-.flashcard .word-actions button,
-.word-card .word-actions button,
-.flashcard-actions button {
+.flashcard .word-actions button:not(.p-rate-dot-btn),
+.word-card .word-actions button:not(.p-rate-dot-btn),
+.flashcard-actions button:not(.p-rate-dot-btn) {
   min-height: 34px !important;
   padding: 4px 10px !important;
   border-radius: var(--p-radius-sm) !important;
   font-size: 0.8rem !important;
   flex-shrink: 0;
+}
+
+/* إصلاح صارم لنقاط التقييم (أخضر / أصفر / أحمر) لتعود دوائر مثالية وليست أشرطة */
+.b2-rating-dot,
+.p-rate-dot-el,
+[class*="rating-dot"],
+[class*="rate-dot"] > span,
+button[data-rating] > .dot,
+button[data-rate] > .dot,
+.rating-dots .dot,
+.word-card [class*="dot"] {
+  width: 11px !important;
+  height: 11px !important;
+  min-width: 11px !important;
+  min-height: 11px !important;
+  max-width: 11px !important;
+  max-height: 11px !important;
+  aspect-ratio: 1 / 1 !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-block !important;
+  flex: 0 0 11px !important;
+  line-height: 1 !important;
+  transform: none !important;
+}
+
+button.p-rate-dot-btn,
+.word-card button.rate-btn,
+.word-card button[data-rating],
+.word-card button[data-rate],
+.flashcard button[data-rating],
+.flashcard button[data-rate] {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  max-width: 34px !important;
+  max-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 34px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+button.p-rate-dot-btn.is-active,
+button.p-rate-dot-btn[aria-pressed="true"] {
+  outline: 2px solid var(--p-border-strong) !important;
+  outline-offset: 2px;
 }
 
 .p-mastery-line {
@@ -467,16 +760,15 @@ main > div {
 }
 .p-mastery-line.is-strong {
   color: var(--p-accent-text);
-  border-color: rgba(16, 185, 129, 0.4);
+  border-color: var(--p-accent-ring);
   background: var(--p-accent-soft);
 }
 .p-mastery-line.is-weak {
   color: var(--p-danger);
-  border-color: rgba(239, 68, 68, 0.4);
+  border-color: rgba(239, 68, 68, 0.35);
   background: var(--p-danger-soft);
 }
 
-/* شارة جديدة / مراجعة بجانب كل كلمة */
 .p-tag-badge {
   display: inline-flex;
   align-items: center;
@@ -492,55 +784,104 @@ main > div {
 .p-tag-new {
   background: var(--p-info-soft);
   color: var(--p-info);
-  border-color: rgba(59, 130, 246, 0.35);
+  border-color: rgba(59, 130, 246, 0.28);
 }
 .p-tag-review {
   background: var(--p-warn-soft);
   color: var(--p-warn);
-  border-color: rgba(245, 158, 11, 0.35);
+  border-color: rgba(245, 158, 11, 0.28);
 }
 .p-tag-mastered {
   background: var(--p-accent-soft);
   color: var(--p-accent-text);
-  border-color: rgba(16, 185, 129, 0.35);
-}
-
-/* شريط إجراءات الدرس الأفقي الموحّد */
-.b2-toolbar {
-  display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto;
-  gap: 8px !important;
-  padding: 4px 0 8px !important;
-  scrollbar-width: none;
-  width: 100%;
-}
-.b2-toolbar::-webkit-scrollbar {
-  display: none;
-}
-.b2-tb-btn {
-  flex-shrink: 0;
-  white-space: nowrap;
-  min-height: 38px;
-  border-radius: var(--p-radius-sm) !important;
-}
-
-/* شريط استعادة آخر موضع أو تلميح سريع داخل الدرس */
-#pResumeBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  background: var(--p-info-soft);
-  color: var(--p-info);
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  margin: 0 0 8px;
+  border-color: var(--p-accent-ring);
 }
 
 /* ============================================================
-   3) رسائل الخطأ النظيفة (بدون كشف أسماء الملفات) + زر إعادة المحاولة
+   5) زر الصوت التفاعلي بالضغط المطوّل (بدل أيقونة عداد السيارة)
+   ============================================================ */
+.p-audio-smart-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.p-audio-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--p-accent-soft);
+  border-inline-start: 2px solid var(--p-accent);
+  width: 0%;
+  pointer-events: none;
+  z-index: -1;
+  transition: width 0.08s linear;
+}
+.p-audio-smart-btn.is-holding .p-audio-fill {
+  width: 100%;
+  transition: width 0.48s linear;
+}
+.p-audio-smart-btn.is-playing {
+  border-color: var(--p-accent-ring) !important;
+  color: var(--p-accent-text) !important;
+}
+.p-audio-smart-btn.is-playing .p-audio-fill {
+  width: 100%;
+  opacity: 0.9;
+}
+.p-audio-spd-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  direction: ltr;
+  font-family: var(--p-num-font);
+  color: var(--p-accent-text);
+  background: var(--p-accent-soft);
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+.p-speed-popover {
+  position: fixed;
+  z-index: 3300;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.p-speed-popover[hidden] {
+  display: none !important;
+}
+.p-spd-opt {
+  min-height: 30px;
+  min-width: 44px;
+  padding: 4px 9px;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--p-text) !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+  direction: ltr;
+  font-family: var(--p-num-font);
+  cursor: pointer;
+}
+.p-spd-opt.is-active {
+  background: var(--p-accent-soft) !important;
+  border-color: var(--p-accent-ring) !important;
+  color: var(--p-accent-text) !important;
+}
+
+/* ============================================================
+   6) رسائل الخطأ النظيفة + إشعار التراجع السريع
    ============================================================ */
 .p-error-card {
   width: 100%;
@@ -557,10 +898,10 @@ main > div {
   margin: 10px 0;
 }
 .p-error-card.is-network {
-  border-color: rgba(245, 158, 11, 0.55);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 .p-error-card.is-missing {
-  border-color: rgba(239, 68, 68, 0.45);
+  border-color: rgba(239, 68, 68, 0.35);
 }
 .p-error-title {
   font-size: 0.95rem;
@@ -580,23 +921,20 @@ main > div {
   min-height: 36px;
   padding: 6px 14px;
   border-radius: var(--p-radius-sm);
-  border: 1px solid var(--p-accent) !important;
+  border: 1px solid var(--p-accent-ring) !important;
   background: var(--p-accent-soft) !important;
   color: var(--p-accent-text) !important;
   font-weight: 700;
   cursor: pointer;
 }
 
-/* ============================================================
-   4) إشعار زر التراجع السريع (Undo Toast) وإشعارات النظام الخفيفة
-   ============================================================ */
 #pUndoToast,
 #pBackToast {
   position: fixed;
-  bottom: 20px;
+  bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2700;
+  z-index: 3400;
   padding: 9px 14px;
   border-radius: 999px;
   background: var(--p-surface);
@@ -624,7 +962,7 @@ main > div {
   border-radius: 999px;
   background: var(--p-accent-soft) !important;
   color: var(--p-accent-text) !important;
-  border: 1px solid var(--p-accent) !important;
+  border: 1px solid var(--p-accent-ring) !important;
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
@@ -632,12 +970,15 @@ main > div {
 }
 
 /* ============================================================
-   5) القوائم المنسدلة المخصّصة بثيم الموقع
+   7) القوائم المنسدلة + فتح للأعلى (Drop-Up) + مساحة التمرير لمركز الصوت
    ============================================================ */
 .p-dd-wrap {
   position: relative;
   display: inline-flex;
   min-width: 140px;
+}
+.p-dd-wrap.is-open {
+  z-index: 3200;
 }
 .p-dd-btn {
   width: 100%;
@@ -655,24 +996,28 @@ main > div {
   font-size: 0.9rem;
 }
 .p-dd-btn[aria-expanded="true"] {
-  border-color: var(--p-accent) !important;
-  box-shadow: 0 0 0 1px var(--p-accent) inset !important;
+  border-color: var(--p-accent-ring) !important;
 }
 .p-dd-menu {
   position: absolute;
   top: calc(100% + 6px);
   inset-inline-start: 0;
   min-width: 100%;
-  max-height: 240px;
+  max-height: 220px;
   overflow-y: auto;
-  z-index: 1500;
+  z-index: 3250;
   background: var(--p-surface);
   border: 1px solid var(--p-border-strong);
   border-radius: var(--p-radius-lg);
   padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25);
+}
+.p-dd-wrap.is-dropup .p-dd-menu {
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
 }
 .p-dd-menu[hidden] {
   display: none !important;
@@ -691,10 +1036,23 @@ main > div {
 .p-dd-item:hover,
 .p-dd-item.is-selected {
   background: var(--p-accent-soft) !important;
-  border-color: var(--p-accent) !important;
+  border-color: var(--p-accent-ring) !important;
 }
 
-/* صندوق إعدادات التنظيف */
+/* تأمين تمرير نافذة مركز التحكم بالصوت على الجوال فوق المشغّل السفلي */
+.p-audio-sheet-fix {
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  max-height: 100dvh !important;
+  padding-bottom: 165px !important;
+  scroll-padding-bottom: 165px !important;
+}
+.p-audio-sheet-fix .modal-content,
+.p-audio-sheet-fix .sheet-body,
+.p-audio-sheet-fix > div {
+  padding-bottom: 120px;
+}
+
 .p-settings-box {
   margin-top: var(--p-gap);
   padding: 12px;
@@ -714,12 +1072,12 @@ main > div {
   font-size: 0.88rem;
 }
 .p-danger-btn {
-  border-color: rgba(239, 68, 68, 0.55) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
   color: var(--p-danger) !important;
 }
 
 /* ============================================================
-   6) بطاقة الفئات والتحكم الكامل بالمهارة + منتقي الأعداد
+   8) بطاقة الفئات ومنتقي الأعداد + عرض خانة المخصّص المضبوط
    ============================================================ */
 .b2-skill-grid {
   display: grid;
@@ -736,8 +1094,7 @@ main > div {
   border: 1px solid var(--p-border);
 }
 .b2-skill-card.is-selected {
-  border-color: var(--p-accent);
-  box-shadow: 0 0 0 1px var(--p-accent) inset;
+  border-color: var(--p-accent-ring);
 }
 .b2-skill-card.is-off {
   opacity: 0.65;
@@ -771,15 +1128,15 @@ main > div {
 }
 html[data-theme="dark"] .b2-cat-toggle.is-on,
 .b2-cat-toggle.is-on {
-  background: rgba(16, 185, 129, 0.22) !important;
-  border-color: #10b981 !important;
-  color: #34d399 !important;
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.5) !important;
+  color: var(--p-accent-text) !important;
 }
 html[data-theme="dark"] .b2-cat-toggle.is-partial,
 .b2-cat-toggle.is-partial {
-  background: rgba(245, 158, 11, 0.16) !important;
-  border-color: #f59e0b !important;
-  color: #fbbf24 !important;
+  background: var(--p-warn-soft) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  color: var(--p-warn) !important;
 }
 html[data-theme="dark"] .b2-cat-toggle.is-off,
 .b2-cat-toggle.is-off {
@@ -792,7 +1149,7 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: var(--p-radius-lg);
   background: var(--p-surface-2);
   border: 1px solid var(--p-border);
@@ -814,15 +1171,17 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   border-radius: var(--p-radius-sm);
 }
 .b2-count-input {
-  width: 92px;
+  width: 96px !important;
+  max-width: 112px !important;
+  flex: 0 0 auto !important;
   min-height: 36px;
   padding: 6px 8px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   text-align: center;
 }
 
 /* ============================================================
-   7) بطاقة شرح سياق الكلمة المطوّرة + دروس القواعد السريعة
+   9) بطاقة شرح سياق الكلمة المطوّرة + دروس القواعد السريعة
    ============================================================ */
 .b2-word-ctx {
   width: 100%;
@@ -897,9 +1256,7 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   border: 1px dashed var(--p-border-strong);
 }
 
-/* ============================================================
-   8) شريط الاستماع التلقائي + زر «أعد الكلمة فقط»
-   ============================================================ */
+/* شريط الاستماع التلقائي */
 .b2-smart-quiet-status {
   width: 100%;
   text-align: center;
@@ -918,58 +1275,122 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   width: 100%;
 }
 .p-repeat-word-btn {
-  border-color: rgba(16, 185, 129, 0.45) !important;
+  border-color: var(--p-accent-ring) !important;
   color: var(--p-accent-text) !important;
 }
 
 /* ============================================================
-   9) المراجعة الصامتة المخصّصة قبل النوم (OLED Pure Black)
+   10) المراجعة الصامتة قبل النوم — أسود OLED موحّد 100% بلا أي بطاقة بيضاء
    ============================================================ */
 .p-quiet-overlay {
+  color-scheme: dark;
   position: fixed;
   inset: 0;
   z-index: 2400;
   background: #000000 !important;
-  color: #e4e4e7 !important;
+  color: #f4f4f5 !important;
   display: flex;
   flex-direction: column;
   padding: 16px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.p-quiet-overlay.is-quiet-light {
+  color-scheme: light;
+  background: #f6f7f9 !important;
+  color: #111827 !important;
 }
 .p-quiet-head {
   width: 100%;
-  max-width: 720px;
+  max-width: 680px;
   margin: 0 auto 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
+.p-quiet-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .p-quiet-title {
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   font-weight: 700;
-  color: #d4d4d8;
+  color: #f4f4f5;
+}
+.p-quiet-overlay.is-quiet-light .p-quiet-title {
+  color: #111827;
 }
 .p-quiet-shell {
   width: 100%;
-  max-width: 720px;
+  max-width: 680px;
   margin: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-bottom: 24px;
 }
 .p-quiet-setup {
-  background: #08080a;
-  border: 1px solid #22222a;
-  border-radius: var(--p-radius-lg);
+  background: #0a0a0d !important;
+  border: 1px solid #22222a !important;
+  border-radius: 16px;
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+.p-quiet-overlay.is-quiet-light .p-quiet-setup {
+  background: #ffffff !important;
+  border-color: #dde2ea !important;
+}
+
+/* تثبيت لون جميع البطاقات والأزرار الداخلية في المراجعة الصامتة */
+.p-quiet-overlay:not(.is-quiet-light) .b2-count-picker,
+.p-quiet-overlay:not(.is-quiet-light) .b2-word-ctx,
+.p-quiet-overlay:not(.is-quiet-light) .p-mastery-line {
+  background: #111116 !important;
+  border: 1px solid #24242f !important;
+  color: #e4e4e7 !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) .b2-subhead {
+  color: #a1a1aa !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) button,
+.p-quiet-overlay:not(.is-quiet-light) .b2-count-pill {
+  background: #17171f !important;
+  border: 1px solid #2c2c38 !important;
+  color: #e4e4e7 !important;
+  box-shadow: none !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) button:hover {
+  background: #1f1f29 !important;
+  border-color: #3f3f50 !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) button.is-active,
+.p-quiet-overlay:not(.is-quiet-light) .b2-primary-btn {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.55) !important;
+  color: #6ee7b7 !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) input {
+  background: #0d0d12 !important;
+  border: 1px solid #2e2e3b !important;
+  color: #f4f4f5 !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) .b2-grammar-box,
+.p-quiet-overlay:not(.is-quiet-light) .b2-word-ctx-ex {
+  background: #0b0b0f !important;
+  border-color: #24242f !important;
+  color: #e4e4e7 !important;
+}
+.p-quiet-overlay:not(.is-quiet-light) .b2-grammar-forms {
+  background: #15151c !important;
+  color: #e4e4e7 !important;
 }
 .p-quiet-card {
-  background: #050507;
-  border: 1px solid #1f1f26;
+  background: #09090c !important;
+  border: 1px solid #22222c !important;
   border-radius: 18px;
   padding: 28px 18px;
   display: flex;
@@ -978,12 +1399,19 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   text-align: center;
   gap: 10px;
 }
+.p-quiet-overlay.is-quiet-light .p-quiet-card {
+  background: #ffffff !important;
+  border-color: #dde2ea !important;
+}
 .p-quiet-en {
   font-size: clamp(1.9rem, 5vw, 2.8rem);
   font-weight: 800;
   color: #f4f4f5;
   direction: ltr;
   cursor: pointer;
+}
+.p-quiet-overlay.is-quiet-light .p-quiet-en {
+  color: #111827;
 }
 .p-quiet-ph {
   font-size: 0.96rem;
@@ -994,6 +1422,9 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   font-size: 1.35rem;
   font-weight: 700;
   color: #6ee7b7;
+}
+.p-quiet-overlay.is-quiet-light .p-quiet-ar {
+  color: #047857;
 }
 .p-quiet-meta {
   font-size: 0.8rem;
@@ -1011,14 +1442,11 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   min-height: 40px;
   padding: 6px 14px;
   border-radius: var(--p-radius-sm);
-  background: #0e0e12 !important;
-  border: 1px solid #27272f !important;
-  color: #e4e4e7 !important;
   cursor: pointer;
 }
 
 /* ============================================================
-   10) المايكروفون والتشخيص ومقارنة النطق بصرياً
+   11) المايكروفون والتشخيص ومقارنة النطق بصرياً + البديل الهادئ
    ============================================================ */
 .b2-mic-btn {
   width: 100%;
@@ -1029,6 +1457,8 @@ html[data-theme="dark"] .b2-cat-toggle.is-off,
   justify-content: center;
   gap: 8px;
   border-radius: var(--p-radius-sm);
+  position: relative;
+  overflow: hidden;
 }
 html[data-theme="dark"] .b2-mic-btn.is-recording,
 .b2-mic-btn.is-recording {
@@ -1047,6 +1477,18 @@ html[data-theme="dark"] .b2-mic-btn.is-recording,
   border-radius: 8px;
   background: var(--p-surface-2);
   border: 1px dashed var(--p-border-strong);
+}
+.b2-mic-fallback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--p-radius-sm);
+  background: var(--p-surface-2);
+  border: 1px solid var(--p-border);
 }
 .b2-transcript-box {
   padding: 8px 12px;
@@ -1110,13 +1552,13 @@ html[data-theme="dark"] .b2-mic-btn.is-recording,
   cursor: pointer;
 }
 .p-speaking-flash {
-  outline: 2px solid var(--p-accent) !important;
+  outline: 2px solid var(--p-accent-ring) !important;
   outline-offset: 2px;
   border-radius: 6px;
   background: var(--p-accent-soft) !important;
 }
 
-/* اختبار تحديد المستوى والتقييمات */
+/* اختبار تحديد المستوى */
 .b2-place-intro {
   display: flex;
   flex-direction: column;
@@ -1128,16 +1570,16 @@ html[data-theme="dark"] .b2-mic-btn.is-recording,
 html[data-theme="dark"] .b2-opt-btn.is-ok,
 html[data-theme="dark"] .b2-place-opt.is-ok,
 .b2-opt-btn.is-ok {
-  background: rgba(16, 185, 129, 0.2) !important;
+  background: rgba(16, 185, 129, 0.18) !important;
   border-color: #10b981 !important;
-  color: #34d399 !important;
+  color: var(--p-accent-text) !important;
 }
 html[data-theme="dark"] .b2-opt-btn.is-bad,
 html[data-theme="dark"] .b2-place-opt.is-bad,
 .b2-opt-btn.is-bad {
-  background: rgba(239, 68, 68, 0.2) !important;
+  background: rgba(239, 68, 68, 0.18) !important;
   border-color: #ef4444 !important;
-  color: #f87171 !important;
+  color: var(--p-danger) !important;
 }
 #b2PlacementModal {
   z-index: 1450;
@@ -1172,5 +1614,10 @@ html[data-reduce-motion="true"] * {
   }
   .p-quiet-overlay {
     padding: 12px;
+  }
+  .p-lesson-clean-bar > button,
+  .p-more-btn {
+    padding: 6px 10px;
+    font-size: 0.82rem;
   }
 }
