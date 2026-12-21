@@ -1591,7 +1591,7 @@
     if (!lvl) {
       $("lessonsGrid").replaceChildren(el("div", {
         class: "card muted small",
-        text: state.lang === "ar" ? "تعذر تحميل ملف الدروس." : "Could not load lessons."
+        text: state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Could not load lessons."
       }));
       return;
     }

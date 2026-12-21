@@ -13,6 +13,8 @@
   var STORE_PREFS = "vocab_study_methods_v1";
   var STORE_COUNT = "vocab_quiz_count_v1";
   var STORE_REPEAT = "vocab_smart_repeat_v1";
+  var STORE_WORD_STATS = "vocab_word_stats_v1";
+  var STORE_QUIET_CFG = "vocab_quiet_cfg_v1";
   var STORE_PLACEMENT_PREFIX = "vocab_placement_done_";
   var TWO_HOURS_MS = 2 * 60 * 60 * 1000;
   var LEVEL_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -23,6 +25,9 @@
   var smartSleepTimer = null;
   var smartStop = false;
   var smartRunId = 0;
+  var quietTimer = null;
+  var quietRunId = 0;
+  var quietStop = false;
   var mp3Cache = { enabled: false, files: {} };
 
   var activeRec = null;
@@ -32,6 +37,96 @@
   var activeRecordedUrl = null;
   var cleaningIds = false;
   var placementPromptChecked = false;
+
+  /* ============================================================
+     قاموس قواعد مختصر للكلمات الشائعة (أفعال شاذة، جمع/معدود، صفات)
+     ============================================================ */
+  var IRREG_VERBS = {
+    be: ["was / were", "been", "being"],
+    have: ["had", "had", "having"],
+    do: ["did", "done", "doing"],
+    go: ["went", "gone", "going"],
+    eat: ["ate", "eaten", "eating"],
+    drink: ["drank", "drunk", "drinking"],
+    sleep: ["slept", "slept", "sleeping"],
+    read: ["read", "read", "reading"],
+    write: ["wrote", "written", "writing"],
+    speak: ["spoke", "spoken", "speaking"],
+    see: ["saw", "seen", "seeing"],
+    take: ["took", "taken", "taking"],
+    make: ["made", "made", "making"],
+    come: ["came", "come", "coming"],
+    buy: ["bought", "bought", "buying"],
+    bring: ["brought", "brought", "bringing"],
+    know: ["knew", "known", "knowing"],
+    think: ["thought", "thought", "thinking"],
+    find: ["found", "found", "finding"],
+    give: ["gave", "given", "giving"],
+    get: ["got", "gotten / got", "getting"],
+    run: ["ran", "run", "running"],
+    say: ["said", "said", "saying"],
+    tell: ["told", "told", "telling"],
+    leave: ["left", "left", "leaving"],
+    meet: ["met", "met", "meeting"],
+    feel: ["felt", "felt", "feeling"],
+    keep: ["kept", "kept", "keeping"],
+    put: ["put", "put", "putting"],
+    begin: ["began", "begun", "beginning"],
+    break: ["broke", "broken", "breaking"],
+    choose: ["chose", "chosen", "choosing"],
+    drive: ["drove", "driven", "driving"],
+    fall: ["fell", "fallen", "falling"],
+    forget: ["forgot", "forgotten", "forgetting"],
+    hear: ["heard", "heard", "hearing"],
+    hold: ["held", "held", "holding"],
+    lose: ["lost", "lost", "losing"],
+    pay: ["paid", "paid", "paying"],
+    send: ["sent", "sent", "sending"],
+    sit: ["sat", "sat", "sitting"],
+    stand: ["stood", "stood", "standing"],
+    teach: ["taught", "taught", "teaching"],
+    understand: ["understood", "understood", "understanding"],
+    win: ["won", "won", "winning"],
+    wake: ["woke", "woken", "waking"],
+    wear: ["wore", "worn", "wearing"],
+    spend: ["spent", "spent", "spending"],
+    speak: ["spoke", "spoken", "speaking"],
+    build: ["built", "built", "building"],
+    cut: ["cut", "cut", "cutting"],
+    set: ["set", "set", "setting"],
+    grow: ["grew", "grown", "growing"],
+    draw: ["drew", "drawn", "drawing"],
+    fly: ["flew", "flown", "flying"],
+    sell: ["sold", "sold", "selling"],
+    show: ["showed", "shown", "showing"]
+  };
+
+  var IRREG_NOUNS = {
+    child: "children", person: "people", man: "men", woman: "women",
+    tooth: "teeth", foot: "feet", mouse: "mice", goose: "geese",
+    knife: "knives", life: "lives", wife: "wives", leaf: "leaves",
+    half: "halves", wolf: "wolves", shelf: "shelves", thief: "thieves",
+    city: "cities", family: "families", country: "countries", baby: "babies",
+    story: "stories", party: "parties", library: "libraries",
+    box: "boxes", bus: "buses", glass: "glasses", watch: "watches",
+    class: "classes", dish: "dishes", brush: "brushes", match: "matches"
+  };
+
+  var UNCOUNTABLE_NOUNS = {
+    water: 1, milk: 1, tea: 1, coffee: 1, bread: 1, rice: 1, sugar: 1, salt: 1,
+    money: 1, advice: 1, information: 1, news: 1, furniture: 1, weather: 1,
+    traffic: 1, homework: 1, music: 1, butter: 1, cheese: 1, honey: 1,
+    knowledge: 1, baggage: 1, luggage: 1, equipment: 1, work: 1, fun: 1
+  };
+
+  var IRREG_ADJ = {
+    good: ["better", "best"],
+    bad: ["worse", "worst"],
+    far: ["farther / further", "farthest / furthest"],
+    little: ["less", "least"],
+    many: ["more", "most"],
+    much: ["more", "most"]
+  };
 
   var PLACEMENT_BANK = {
     A1: [
@@ -108,6 +203,31 @@
     ]
   };
 
+  function toEnDigits(str) {
+    if (window.VocabUI && window.VocabUI.toEnDigits) return window.VocabUI.toEnDigits(str);
+    return String(str == null ? "" : str)
+      .replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); })
+      .replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); });
+  }
+
+  function makeNumInput(attrs) {
+    var inp = el("input", Object.assign({
+      type: "number",
+      lang: "en",
+      dir: "ltr",
+      inputmode: "numeric",
+      class: "b2-count-input"
+    }, attrs || {}));
+    inp.addEventListener("input", function () {
+      var clean = toEnDigits(inp.value);
+      if (clean !== inp.value) inp.value = clean;
+    });
+    return inp;
+  }
+
+  /* ============================================================
+     تخزين التفضيلات وإحصائيات الإتقان لكل كلمة
+     ============================================================ */
   function defaultPrefs() {
     var enabled = {};
     METHODS.forEach(function (m) { enabled[m.id] = true; });
@@ -137,9 +257,112 @@
     try { localStorage.setItem(STORE_PREFS, JSON.stringify(p)); } catch (e) {}
   }
 
+  function loadWordStats() {
+    try {
+      var raw = localStorage.getItem(STORE_WORD_STATS);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveWordStats(obj) {
+    try { localStorage.setItem(STORE_WORD_STATS, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function recordWordStat(wid, isOk) {
+    if (!wid) return;
+    var map = loadWordStats();
+    var rec = map[wid] || { ok: 0, bad: 0, streak: 0, lastOk: false, at: 0 };
+    if (isOk) {
+      rec.ok += 1;
+      rec.streak = (rec.streak > 0 ? rec.streak : 0) + 1;
+      rec.lastOk = true;
+    } else {
+      rec.bad += 1;
+      rec.streak = (rec.streak < 0 ? rec.streak : 0) - 1;
+      rec.lastOk = false;
+    }
+    rec.at = Date.now();
+    map[wid] = rec;
+    saveWordStats(map);
+  }
+
+  function getWordStat(w) {
+    var wid = Q.ensureId(w);
+    var map = loadWordStats();
+    var local = map[wid] || { ok: 0, bad: 0, streak: 0, lastOk: false, at: 0 };
+    var st = window.VocabB2 && window.VocabB2.getState ? window.VocabB2.getState() : null;
+    var extMistakes = (st && st.mistakes && Number(st.mistakes[wid])) || 0;
+    var rating = (st && st.ratings && st.ratings[wid]) || "";
+    return {
+      wid: wid,
+      ok: local.ok,
+      bad: Math.max(local.bad, extMistakes),
+      streak: local.streak,
+      attempts: local.ok + Math.max(local.bad, extMistakes),
+      rating: rating
+    };
+  }
+
+  function getWordTag(w) {
+    var s = getWordStat(w);
+    if (s.rating === "green" || s.streak >= 3) {
+      return { cls: "p-tag-mastered", label: t("متقنة", "Mastered") };
+    }
+    if (s.bad > 0 || s.rating === "red" || s.rating === "yellow" || s.attempts > 0) {
+      return { cls: "p-tag-review", label: t("مراجعة", "Review") };
+    }
+    return { cls: "p-tag-new", label: t("جديدة", "New") };
+  }
+
+  function buildTagBadge(w) {
+    var info = getWordTag(w);
+    return el("span", { class: "p-tag-badge " + info.cls }, info.label);
+  }
+
+  function buildMasteryLine(w) {
+    var s = getWordStat(w);
+    var line = el("div", { class: "p-mastery-line" });
+    if (s.attempts === 0 && !s.rating) {
+      line.textContent = t("كلمة جديدة — لم تُختبر بعد.", "New word — not tested yet.");
+      return line;
+    }
+    if (s.streak >= 2) {
+      line.classList.add("is-strong");
+      line.textContent = t("أصبت فيها " + s.streak + " مرات متتالية.", "Got it right " + s.streak + " times in a row.");
+      return line;
+    }
+    if (s.bad > 0 && s.streak <= 0) {
+      line.classList.add("is-weak");
+      var errTxt = s.bad === 1 ? t("مرة واحدة", "once") : (s.bad === 2 ? t("مرتين", "twice") : (s.bad + t(" مرات", " times")));
+      line.textContent = t("أخطأت فيها " + errTxt + " — ركّز عليها.", "Missed " + errTxt + " — focus here.");
+      return line;
+    }
+    line.textContent = t("إصابات: " + s.ok + " • أخطاء: " + s.bad, "Correct: " + s.ok + " • Missed: " + s.bad);
+    return line;
+  }
+
+  function smartShuffleWords(words) {
+    if (!words || !words.length) return [];
+    var decorated = words.map(function (w) {
+      var s = getWordStat(w);
+      var priority = s.bad * 12;
+      if (s.rating === "red") priority += 20;
+      else if (s.rating === "yellow") priority += 8;
+      else if (s.rating === "green") priority -= 15;
+      if (s.attempts === 0) priority += 5;
+      priority -= Math.min(s.streak, 5) * 3;
+      return { w: w, score: priority + Math.random() * 2.5 };
+    });
+    decorated.sort(function (a, b) { return b.score - a.score; });
+    return decorated.map(function (d) { return d.w; });
+  }
+
   function getSavedCountPref() {
     try {
-      var raw = localStorage.getItem(STORE_COUNT);
+      var raw = toEnDigits(localStorage.getItem(STORE_COUNT) || "");
       if (raw === "all") return "all";
       var n = parseInt(raw, 10);
       if (n >= 1 && n <= 200) return n;
@@ -148,28 +371,48 @@
   }
 
   function saveCountPref(val) {
-    try { localStorage.setItem(STORE_COUNT, val === "all" ? "all" : String(val)); } catch (e) {}
+    try { localStorage.setItem(STORE_COUNT, val === "all" ? "all" : toEnDigits(val)); } catch (e) {}
     refreshStartQuizBtnLabel();
   }
 
   function resolveCount(pref, wordLen) {
     var maxLen = Math.max(1, wordLen || 1);
     if (pref === "all") return maxLen;
-    var n = parseInt(pref, 10);
+    var n = parseInt(toEnDigits(pref), 10);
     if (!n || n < 1) return Math.min(10, maxLen);
     return Math.min(200, n);
   }
 
   function getSavedRepeatPref() {
     try {
-      var n = parseInt(localStorage.getItem(STORE_REPEAT) || "2", 10);
+      var n = parseInt(toEnDigits(localStorage.getItem(STORE_REPEAT) || "2"), 10);
       if (n >= 1 && n <= 500) return n;
     } catch (e) {}
     return 2;
   }
 
   function saveRepeatPref(n) {
-    try { localStorage.setItem(STORE_REPEAT, String(Math.max(1, Math.min(500, n || 2)))); } catch (e) {}
+    try { localStorage.setItem(STORE_REPEAT, String(Math.max(1, Math.min(500, parseInt(toEnDigits(n), 10) || 2)))); } catch (e) {}
+  }
+
+  function loadQuietCfg() {
+    var out = { source: "hard", count: 5, repeats: 2, includeAr: true, speed: 0.85 };
+    try {
+      var raw = localStorage.getItem(STORE_QUIET_CFG);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p.source) out.source = p.source;
+        if (p.count === "all" || (Number(p.count) >= 1 && Number(p.count) <= 500)) out.count = p.count;
+        if (Number(p.repeats) >= 1 && Number(p.repeats) <= 500) out.repeats = Number(p.repeats);
+        if (typeof p.includeAr === "boolean") out.includeAr = p.includeAr;
+        if ([0.5, 0.85, 1.0].indexOf(Number(p.speed)) !== -1) out.speed = Number(p.speed);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function saveQuietCfg(cfg) {
+    try { localStorage.setItem(STORE_QUIET_CFG, JSON.stringify(cfg)); } catch (e) {}
   }
 
   function isMuted(prefs, skill) {
@@ -281,8 +524,11 @@
     Q.cleanup();
     smartStop = true;
     smartRunId += 1;
+    quietStop = true;
+    quietRunId += 1;
     if (smartTimer) { clearTimeout(smartTimer); smartTimer = null; }
     if (smartSleepTimer) { clearTimeout(smartSleepTimer); smartSleepTimer = null; }
+    if (quietTimer) { clearTimeout(quietTimer); quietTimer = null; }
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
@@ -304,6 +550,54 @@
       });
     }
     return pool.length > 0 ? pool : getLessonWords();
+  }
+
+  function getAllAvailableWords() {
+    if (window.VocabB2 && window.VocabB2.getAllWords) {
+      try {
+        var all = window.VocabB2.getAllWords();
+        if (Array.isArray(all) && all.length) return all;
+      } catch (e) {}
+    }
+    var pool = getLevelPool();
+    if (pool.length) return pool;
+    var fallback = [];
+    LEVEL_ORDER.slice(0, 3).forEach(function (lv) {
+      (PLACEMENT_BANK[lv] || []).forEach(function (x) {
+        fallback.push({ id: "q_" + x.en, en: x.en, ar: x.ar, example: x.ctx.replace("____", x.en) });
+      });
+    });
+    return fallback;
+  }
+
+  function copyHardWordsAction(sourceWords) {
+    var listWords = sourceWords && sourceWords.length ? sourceWords : getAllAvailableWords();
+    var seen = {};
+    var lines = [];
+    listWords.forEach(function (w) {
+      if (!w || !w.en) return;
+      var k = String(w.en).toLowerCase();
+      if (seen[k]) return;
+      var s = getWordStat(w);
+      if (s.bad > 0 || s.rating === "red" || s.rating === "yellow") {
+        seen[k] = true;
+        lines.push(w.en + " = " + (w.ar || ""));
+      }
+    });
+    if (!lines.length) {
+      if (window.VocabUI && window.VocabUI.showToast) window.VocabUI.showToast(t("لا توجد كلمات مسجلة كصعبة حالياً", "No hard words recorded yet"));
+      return;
+    }
+    var text = lines.join("\n");
+    var doCopy = (window.VocabUI && window.VocabUI.copyText)
+      ? window.VocabUI.copyText(text)
+      : (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; }) : Promise.resolve(false));
+
+    doCopy.then(function (ok) {
+      if (window.VocabUI && window.VocabUI.showToast) {
+        window.VocabUI.showToast(ok ? t("تم نسخ " + lines.length + " كلمة صعبة", "Copied " + lines.length + " hard words") : t("تعذر النسخ التلقائي", "Could not copy automatically"));
+      }
+    });
   }
 
   function lessonKey() {
@@ -342,7 +636,139 @@
     };
   }
 
-  /* بطاقة شرح سياق واستخدام الكلمة نفسها (منفصلة عن شرح طريقة السؤال) */
+  /* ============================================================
+     بطاقة شرح السياق المطوّرة + لمسة دروس القواعد السريعة
+     ============================================================ */
+  function detectPosInfo(w) {
+    var raw = String((w && (w.pos || w.partOfSpeech)) || "").toLowerCase().trim();
+    var en = String((w && w.en) || "").toLowerCase().trim();
+    var ar = String((w && w.ar) || "").trim();
+
+    if (/^n|noun|اسم/.test(raw)) return { code: "noun", label: t("اسم (Noun)", "Noun"), exact: true };
+    if (/^v|verb|فعل/.test(raw)) return { code: "verb", label: t("فعل (Verb)", "Verb"), exact: true };
+    if (/^adj|adjective|صفة/.test(raw)) return { code: "adj", label: t("صفة (Adjective)", "Adjective"), exact: true };
+    if (/^adv|adverb|ظرف|حال/.test(raw)) return { code: "adv", label: t("ظرف (Adverb)", "Adverb"), exact: true };
+    if (/^conj|conjunction|ربط/.test(raw)) return { code: "conj", label: t("أداة ربط", "Conjunction"), exact: true };
+    if (/^prep|preposition|جر/.test(raw)) return { code: "prep", label: t("حرف جر", "Preposition"), exact: true };
+
+    if (IRREG_VERBS[en]) return { code: "verb", label: t("فعل (Verb)", "Verb"), exact: true };
+    if (IRREG_NOUNS[en] || UNCOUNTABLE_NOUNS[en]) return { code: "noun", label: t("اسم (Noun)", "Noun"), exact: true };
+    if (IRREG_ADJ[en]) return { code: "adj", label: t("صفة (Adjective)", "Adjective"), exact: true };
+    if (/(and|but|or|because|although|however|so|yet)$/.test(en)) return { code: "conj", label: t("أداة ربط", "Conjunction"), exact: false };
+    if (/^(in|on|at|with|from|to|for|by|under|over|between|among|about)$/.test(en)) return { code: "prep", label: t("حرف جر", "Preposition"), exact: false };
+    if (/ly$/.test(en) && en.length > 4) return { code: "adv", label: t("ظرف (Adverb)", "Adverb"), exact: false };
+    if (/(tion|sion|ment|ness|ity|ship|ence|ance)$/.test(en)) return { code: "noun", label: t("اسم (Noun)", "Noun"), exact: false };
+    if (/(ful|ous|able|ible|ive|less|ical)$/.test(en)) return { code: "adj", label: t("صفة (Adjective)", "Adjective"), exact: false };
+    if (/^ي[\u0600-\u06FF]{2,}/.test(ar) && en.indexOf(" ") === -1) return { code: "verb", label: t("فعل (تلميح)", "Verb (hint)"), exact: false };
+    return { code: "other", label: "", exact: false };
+  }
+
+  function makeRegularPlural(word) {
+    if (IRREG_NOUNS[word]) return IRREG_NOUNS[word];
+    if (/(s|x|z|ch|sh)$/.test(word)) return word + "es";
+    if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + "ies";
+    return word + "s";
+  }
+
+  function makeRegularVerbForms(word) {
+    if (IRREG_VERBS[word]) return IRREG_VERBS[word];
+    var past = word.endsWith("e") ? (word + "d") : (/[^aeiou]y$/.test(word) ? (word.slice(0, -1) + "ied") : (word + "ed"));
+    var ing = word.endsWith("e") && !word.endsWith("ee") ? (word.slice(0, -1) + "ing") : (word + "ing");
+    return [past, past, ing];
+  }
+
+  function describeGrammarInfo(w, posInfo) {
+    if (!w || !w.en) return null;
+    if (w.grammarAr) {
+      return { title: t("قاعدة الكلمة", "Grammar Note"), forms: w.forms || "", rule: String(w.grammarAr) };
+    }
+    var clean = String(w.en).toLowerCase().trim();
+    if (clean.indexOf(" ") !== -1) {
+      return {
+        title: t("تلميح قواعدي (تعبير مركّب)", "Grammar Tip (Phrase)"),
+        forms: "",
+        rule: t("تُحفظ هذه العبارة كوحدة واحدة؛ راقب موقعها في المثال بالأسفل لتثبيت تركيبها الصحيح.", "Learn this phrase as a single chunk; notice its position in the example below.")
+      };
+    }
+
+    if (posInfo.code === "noun") {
+      if (UNCOUNTABLE_NOUNS[clean]) {
+        return {
+          title: t("قاعدة الاسم (غير معدود)", "Noun Rule (Uncountable)"),
+          forms: "No plural: much / some " + clean,
+          rule: t("يُعامل غالباً كاسم غير معدود؛ لا نضع قبله (a/an) ولا يُجمع بـ (s)، ونستخدم معه (some / much / a little).", "Typically uncountable: avoid 'a/an' or '-s'; pair with 'some / much / a little'.")
+        };
+      }
+      var plural = w.plural || makeRegularPlural(clean);
+      var article = /^[aeiou]/.test(clean) ? "an " : "a ";
+      return {
+        title: t("قاعدة الاسم (المفرد والجمع)", "Noun Rule (Singular & Plural)"),
+        forms: article + clean + "  →  " + plural,
+        rule: IRREG_NOUNS[clean]
+          ? t("جمع شاذ/خاص يُحفظ كما هو. للمفرد نستخدم (" + article.trim() + ") عند الإشارة لواحد غير محدد.", "Special/irregular plural form; use '" + article.trim() + "' for a single unspecified item.")
+          : t("للمفرد نستخدم (" + article.trim() + ") وللجمع نضيف النهاية الموضّحة أعلاه.", "Use '" + article.trim() + "' for singular and the form shown above for plural.")
+      };
+    }
+
+    if (posInfo.code === "verb") {
+      var forms = (w.past && w.pp) ? [w.past, w.pp, makeRegularVerbForms(clean)[2]] : makeRegularVerbForms(clean);
+      return {
+        title: IRREG_VERBS[clean] ? t("تصريف الفعل (شاذ)", "Verb Forms (Irregular)") : t("تصريف الفعل (القاعدة السريعة)", "Verb Forms (Quick Rule)"),
+        forms: clean + "  →  " + forms[0] + "  →  " + forms[1] + "  (" + forms[2] + ")",
+        rule: IRREG_VERBS[clean]
+          ? t("من الأفعال غير المنتظمة؛ احفظ الماضي والتصريف الثالث لاستخدامهما في الماضي والمضارع التام.", "Irregular verb — memorize past and past participle forms.")
+          : t("مضارع ← ماضٍ بسيط ← تصريف ثالث ← صيغة مستمرة (مع تذكّر إضافة s مع he/she/it في المضارع البسيط).", "Base → Past → Past Participle → -ing (add -s for he/she/it in present simple).")
+      };
+    }
+
+    if (posInfo.code === "adj") {
+      var irr = IRREG_ADJ[clean];
+      if (irr) {
+        return {
+          title: t("قاعدة الصفة (المقارنة والتفضيل)", "Adjective Rule (Degrees)"),
+          forms: clean + "  →  " + irr[0] + "  →  the " + irr[1],
+          rule: t("صفة شاذة في المقارنة والتفضيل وتسبق عادةً الاسم الموصوف أو تأتي بعد (be).", "Irregular comparative and superlative forms.")
+        };
+      }
+      var isLong = clean.length >= 7;
+      var comp = isLong ? ("more " + clean) : (clean.endsWith("y") ? (clean.slice(0, -1) + "ier") : (clean.endsWith("e") ? clean + "r" : clean + "er"));
+      var sup = isLong ? ("the most " + clean) : (clean.endsWith("y") ? ("the " + clean.slice(0, -1) + "iest") : (clean.endsWith("e") ? "the " + clean + "st" : "the " + clean + "est"));
+      return {
+        title: t("قاعدة الصفة (المقارنة)", "Adjective Rule (Comparison)"),
+        forms: clean + "  →  " + comp + "  →  " + sup,
+        rule: isLong
+          ? t("صفة طويلة غالباً: للمقارنة نضع (more) قبلها وللتفضيل (the most)، ولا تُجمع أبداً.", "Longer adjectives usually take 'more' and 'the most' and never pluralize.")
+          : t("صفة قصيرة غالباً: للمقارنة نضيف (-er) وللتفضيل (-est)، وتأتي قبل الاسم أو بعد فعل الكينونة (be).", "Short adjectives usually take '-er' and '-est', before nouns or after 'be'.")
+      };
+    }
+
+    if (posInfo.code === "conj") {
+      return {
+        title: t("قاعدة أداة الربط", "Conjunction Rule"),
+        forms: "Clause A  +  " + clean + "  +  Clause B",
+        rule: t("تربط بين كلمتين أو جملتين لتوضيح العلاقة (عطف، تعارض، أو خيار). انتبه للفواصل عند ربط جملتين كاملتين.", "Connects words or clauses (addition, contrast, or choice). Mind comma usage.")
+      };
+    }
+
+    if (posInfo.code === "prep") {
+      return {
+        title: t("قاعدة حرف الجر", "Preposition Rule"),
+        forms: clean + "  +  noun / pronoun / verb-ing",
+        rule: t("يأتي غالباً بعده اسم أو ضمير أو فعل بصيغة (-ing)، ويحدّد الزمان أو المكان أو الاتجاه.", "Usually followed by a noun, pronoun, or gerund (-ing) to mark time, place, or direction.")
+      };
+    }
+
+    if (posInfo.code === "adv") {
+      return {
+        title: t("قاعدة الظرف", "Adverb Rule"),
+        forms: "verb + " + clean + "  /  " + clean + " + adj",
+        rule: t("يصف الفعل أو الصفة أو ظرفاً آخر (كيف أو متى أو كم مرة يحدث الفعل).", "Modifies a verb, adjective, or another adverb (how, when, or how often).")
+      };
+    }
+
+    return null;
+  }
+
   function describeWordContext(w) {
     if (!w) return "";
     var explicit = w.usageAr || w.contextAr || w.noteAr || w.descAr || w.meaningNote || w.tipAr;
@@ -359,12 +785,12 @@
     var hay = (tagsRaw + " " + (w.en || "") + " " + (w.ar || "")).toLowerCase();
 
     var topics = [
-      [/friend|relation|family|social|neighbor|love|people|صديق|صداق|علاق|أسر|عائل|جار|تعارف/, "تُستخدم هذه الكلمة لوصف الصداقة والعلاقات والتواصل بين الناس."],
+      [/friend|relation|family|social|neighbor|love|people|صديق|صداق|علاق|أسر|عائل|جار|تعارف/, "تُستخدم لوصف الصداقة والعلاقات والتواصل بين الناس."],
       [/food|drink|meal|kitchen|eat|water|coffee|restaurant|طعام|أكل|شراب|ماء|مطبخ|وجب/, "تُستخدم في سياق الطعام والشراب والمواقف اليومية حول الأكل."],
       [/travel|airport|ticket|trip|hotel|train|car|journey|سفر|مطار|تذكر|رحل|فندق|تنقل/, "تُستخدم في مواقف السفر والتنقل والتخطيط للرحلات."],
       [/work|job|career|business|office|meeting|contract|عمل|وظيف|مهن|شرك|اجتماع|مكتب/, "مرتبطة بالعمل والمجال المهني والتواصل في بيئة الوظيفة."],
       [/study|school|university|learn|book|read|exam|teacher|دراس|مدرس|جامع|تعليم|كتاب|اختبار/, "تُستخدم في سياق الدراسة والتعليم واكتساب المعرفة."],
-      [/health|body|medical|doctor|sleep|pain|hospital|صح|جسم|طب|دكتور|نوم|مستشف/, "مرتبطة بالصحة والجسم والعادات اليومية للعناية بالنفس."],
+      [/health|body|medical|doctor|sleep|pain|hospital|صح|جسم|طب|دكتور|نوم|مستشف/, "مرتبطة بالصحة والجسم والعادات اليومية."],
       [/feel|happy|sad|angry|emotion|mood|fear|excited|مشاعر|شعور|سعيد|حزين|غاضب|عاطف/, "تُستخدم لوصف المشاعر والحالات النفسية والتفاعل مع المواقف."],
       [/home|house|room|door|bed|table|منزل|بيت|غرف|باب|أثاث/, "تُستخدم لوصف المنزل وتفاصيل المعيشة اليومية داخله."],
       [/time|day|morning|night|week|month|year|hour|early|late|وقت|يوم|صباح|مساء|أسبوع|ساع|زمن/, "تُستخدم للتعبير عن الوقت والفترات الزمنية والمواعيد."],
@@ -372,30 +798,43 @@
       [/shop|buy|price|money|pay|cost|afford|store|تسوق|شراء|سعر|مال|دفع|تكلف/, "تُستخدم في سياق التسوق والمال والإنفاق."]
     ];
 
-    var topicHint = "";
     for (var i = 0; i < topics.length; i++) {
-      if (topics[i][0].test(hay)) { topicHint = topics[i][1]; break; }
+      if (topics[i][0].test(hay)) return topics[i][1];
     }
-
-    var posRaw = String(w.pos || w.partOfSpeech || "").toLowerCase();
-    var posHint = "";
-    if (/^n|noun|اسم/.test(posRaw)) posHint = "نوعها: اسم. ";
-    else if (/^v|verb|فعل/.test(posRaw)) posHint = "نوعها: فعل. ";
-    else if (/^adj|صفة/.test(posRaw)) posHint = "نوعها: صفة. ";
-    else if (/^adv|ظرف|حال/.test(posRaw)) posHint = "نوعها: ظرف. ";
-
-    if (topicHint) return posHint + topicHint;
-    return posHint + "المعنى الأساسي للكلمة هو «" + (w.ar || "") + "» — تُفهم بدقة أكثر من خلال استخدامها في الجملة بالأسفل.";
+    return "المعنى الأساسي للكلمة هو «" + (w.ar || "") + "» — تأكد من ربطها بالجملة والقاعدة أدناه لتثبيتها في ذاكرتك.";
   }
 
   function buildWordContextBox(w, initiallyHidden) {
     var box = el("div", { class: "b2-word-ctx" });
     if (initiallyHidden) box.hidden = true;
-    box.appendChild(el("div", { class: "b2-word-ctx-title" }, t("عن هذه الكلمة (السياق والاستخدام)", "About this word (Context)")));
+    var posInfo = detectPosInfo(w);
+
+    var head = el("div", { class: "b2-word-ctx-head" });
+    head.appendChild(el("div", { class: "b2-word-ctx-title" }, t("عن هذه الكلمة (السياق والقواعد)", "About this word (Context & Grammar)")));
+    if (posInfo.label) {
+      head.appendChild(el("span", { class: "b2-ctx-pos-chip" }, posInfo.label));
+    }
+    box.appendChild(head);
+
     box.appendChild(el("div", null, describeWordContext(w)));
+
+    var g = describeGrammarInfo(w, posInfo);
+    if (g) {
+      var gBox = el("div", { class: "b2-grammar-box" });
+      gBox.appendChild(el("div", { class: "b2-grammar-title" }, g.title));
+      if (g.forms) gBox.appendChild(el("div", { class: "b2-grammar-forms", dir: "ltr" }, g.forms));
+      gBox.appendChild(el("div", null, g.rule));
+      box.appendChild(gBox);
+    }
+
     if (w && w.example) {
       var ex = el("div", { class: "b2-word-ctx-ex", dir: "ltr", title: t("اضغط لسماع المثال", "Tap to hear example") }, w.example);
-      ex.addEventListener("click", function () { speakNow(w.example, 0.85); });
+      ex.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        ex.classList.add("p-speaking-flash");
+        setTimeout(function () { ex.classList.remove("p-speaking-flash"); }, 650);
+        speakNow(w.example, 0.85);
+      });
       box.appendChild(ex);
     }
     return box;
@@ -423,7 +862,7 @@
     var overlay = el("div", { id: id, class: "b2-overlay", role: "dialog", "aria-modal": "true" });
     var sheet = el("div", { class: "b2-sheet" });
     var head = el("div", { class: "b2-head" });
-    head.appendChild(el("h2", { class: "b2-title" }, titleText));
+    head.appendChild(el("h2", { class: "b2-title" }, toEnDigits(titleText)));
     var closeBtn = el("button", { type: "button", class: "secondary icon-only", "aria-label": t("إغلاق", "Close") });
     closeBtn.appendChild(icon("close", 18));
     head.appendChild(closeBtn);
@@ -438,7 +877,9 @@
       stopAll();
       document.removeEventListener("keydown", onEsc);
       overlay.remove();
-      if (!document.querySelector(".b2-overlay")) document.body.classList.remove("b2-modal-open");
+      if (!document.querySelector(".b2-overlay") && !document.querySelector(".p-quiet-overlay")) {
+        document.body.classList.remove("b2-modal-open");
+      }
     }
     function onEsc(ev) {
       if (ev.key === "Escape") {
@@ -456,6 +897,53 @@
     return String(s || "").toLowerCase().replace(/[^a-z0-9\s']/g, " ").replace(/\s+/g, " ").trim();
   }
 
+  /* مقارنة بصرية لنطق المستخدم مع الكلمة الهدف (حروف/كلمات خضراء وحمراء) */
+  function buildPronDiff(targetRaw, heardRaw) {
+    var target = normSpeech(targetRaw);
+    var heard = normSpeech(heardRaw);
+    var wrap = el("div", { class: "p-pron-diff", dir: "ltr" });
+    if (!target || !heard) return wrap;
+
+    if (target.indexOf(" ") !== -1 || heard.indexOf(" ") !== -1) {
+      var tWords = target.split(" ");
+      var hWords = heard.split(" ");
+      tWords.forEach(function (tw) {
+        var found = hWords.indexOf(tw) !== -1;
+        wrap.appendChild(el("span", { class: found ? "p-pron-ok" : "p-pron-miss" }, tw));
+      });
+      return wrap;
+    }
+
+    var m = target.length, n = heard.length;
+    var dp = [];
+    for (var i = 0; i <= m; i++) {
+      dp[i] = [];
+      for (var j = 0; j <= n; j++) dp[i][j] = 0;
+    }
+    for (var a = m - 1; a >= 0; a--) {
+      for (var b = n - 1; b >= 0; b--) {
+        if (target[a] === heard[b]) dp[a][b] = 1 + dp[a + 1][b + 1];
+        else dp[a][b] = Math.max(dp[a + 1][b], dp[a][b + 1]);
+      }
+    }
+    var x = 0, y = 0;
+    while (x < m && y < n) {
+      if (target[x] === heard[y]) {
+        wrap.appendChild(el("span", { class: "p-pron-ok" }, target[x]));
+        x += 1; y += 1;
+      } else if (dp[x + 1][y] >= dp[x][y + 1]) {
+        wrap.appendChild(el("span", { class: "p-pron-miss" }, target[x]));
+        x += 1;
+      } else {
+        wrap.appendChild(el("span", { class: "p-pron-extra" }, heard[y]));
+        y += 1;
+      }
+    }
+    while (x < m) { wrap.appendChild(el("span", { class: "p-pron-miss" }, target[x])); x += 1; }
+    while (y < n) { wrap.appendChild(el("span", { class: "p-pron-extra" }, heard[y])); y += 1; }
+    return wrap;
+  }
+
   function checkServerMicPolicy() {
     try {
       var pol = document.permissionsPolicy || document.featurePolicy;
@@ -469,7 +957,7 @@
   function explainMicHint(rawCode) {
     var code = String(rawCode || "");
     if (code === "BLOCKED_BY_PERMISSIONS_POLICY") {
-      return t("ترويسة السيرفر (Permissions-Policy) تمنع المايكروفون — ليست مشكلة من جهازك أو Chrome.", "Server Permissions-Policy header blocks microphone.");
+      return t("ترويسة السيرفر (Permissions-Policy) تمنع المايكروفون — ليست مشكلة من جهازك أو المتصفح.", "Server Permissions-Policy header blocks microphone.");
     }
     if (/NotAllowedError|PermissionDeniedError|not-allowed|service-not-allowed/.test(code)) {
       return t("المتصفح/النظام أعاد رفض المايكروفون. إن كان مسموحاً في إعدادات Chrome، راجع ترويسة Permissions-Policy على السيرفر.", "Browser/system returned NotAllowedError.");
@@ -489,7 +977,9 @@
     return t("استخدم التسجيل المحلي بالأسفل لسماع نطقك ومقارنته.", "Play your local recording below to self-check.");
   }
 
-  /* محرّك التحدث مع إظهار السبب الخام + فحص Permissions-Policy + سرعة بطيئة 0.5x */
+  /* ============================================================
+     محرّك التحدث + مقارنة النطق البصرية + تشخيص المايك
+     ============================================================ */
   function renderSpeakingQuestion(ctx) {
     cleanupSpeaking(false);
     var stage = ctx.stage, w = ctx.word, m = ctx.method;
@@ -504,13 +994,14 @@
     card.appendChild(el("div", { class: "b2-prompt-big", dir: isArPrompt ? "rtl" : "ltr" }, promptMain));
     if (!isArPrompt && w.phonetic) card.appendChild(el("div", { class: "b2-prompt-ph", dir: "ltr" }, w.phonetic));
     if (m.id === "s2" && w.example) card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, w.example));
+    card.appendChild(buildMasteryLine(w));
 
     var refRow = el("div", { class: "b2-speak-tools" });
     var listenBtn = el("button", { type: "button", class: "secondary b2-mini-btn" });
     listenBtn.appendChild(icon("headphones", 15));
     listenBtn.appendChild(el("span", null, t("اسمع المرجع", "Reference")));
     listenBtn.addEventListener("click", function () { ctx.speak(w.en, 0.95); });
-    var slowBtn = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("بطيء 0.5×", "Slow 0.5x"));
+    var slowBtn = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("بطيء 0.5x", "Slow 0.5x"));
     slowBtn.addEventListener("click", function () { ctx.speak(w.en, 0.5); });
     refRow.appendChild(listenBtn);
     refRow.appendChild(slowBtn);
@@ -524,6 +1015,7 @@
     var statusEl = el("div", { class: "b2-mic-status" }, t("اضغط لطلب المايكروفون أو التشخيص الفوري.", "Tap to request microphone or diagnose."));
     var rawErrEl = el("div", { class: "b2-mic-raw", hidden: "hidden" });
     var transcriptEl = el("div", { class: "b2-transcript-box", hidden: "hidden" });
+    var diffHolder = el("div", { hidden: "hidden", style: "width:100%" });
     var playbackWrap = el("div", { class: "b2-playback-wrap", hidden: "hidden" });
     var audioEl = document.createElement("audio");
     audioEl.controls = true;
@@ -553,10 +1045,17 @@
       rawErrEl.textContent = "RAW: " + label + (detail ? " | " + detail : "");
     }
 
+    function showDiff(heardText) {
+      while (diffHolder.firstChild) diffHolder.removeChild(diffHolder.firstChild);
+      if (!heardText) { diffHolder.hidden = true; return; }
+      diffHolder.appendChild(buildPronDiff(w.en, heardText));
+      diffHolder.hidden = false;
+    }
+
     var policyStatus = checkServerMicPolicy();
     if (policyStatus !== "OK") {
       statusEl.textContent = explainMicHint(policyStatus);
-      showRawError(policyStatus, "document.permissionsPolicy.allowsFeature('microphone') === false");
+      showRawError(policyStatus, "microphone blocked by response header");
     }
 
     var recording = false;
@@ -593,6 +1092,7 @@
 
       var target = normSpeech(w.en);
       var heard = normSpeech(bestTranscript);
+      if (heard) showDiff(bestTranscript);
       if (heard && target && (heard === target || heard.indexOf(target) !== -1)) {
         revealBox.hidden = false;
         statusEl.textContent = t("تم التعرّف على نطقك بنجاح: ", "Matched: ") + bestTranscript;
@@ -602,7 +1102,7 @@
       if (recError) {
         showFallback(explainMicHint(recError), recError, "");
       } else if (heard) {
-        showFallback(t("سمعت: «" + bestTranscript + "» — راجع تسجيلك بالأسفل.", "Heard: \"" + bestTranscript + "\" — compare below."));
+        showFallback(t("سمعت: «" + bestTranscript + "» — راجع الحروف الملوّنة والتسجيل بالأسفل.", "Heard: \"" + bestTranscript + "\" — check diff below."));
       } else {
         showFallback(t("اسمع تسجيلك وقارنه بالمرجع، ثم قيّم نطقك بالأسفل.", "Compare your recording below."));
       }
@@ -621,6 +1121,7 @@
         statusEl.textContent = t("جاري طلب إذن المايكروفون...", "Requesting microphone...");
         bestTranscript = ""; recError = ""; chunks = [];
         transcriptEl.hidden = true; transcriptEl.textContent = "";
+        diffHolder.hidden = true;
         revokeRecordedUrl(); playbackWrap.hidden = true;
 
         navigator.mediaDevices.getUserMedia({ audio: true })
@@ -678,6 +1179,7 @@
                     bestTranscript = full.trim();
                     transcriptEl.hidden = false;
                     transcriptEl.textContent = t("ما التقطه المتصفح: ", "Heard: ") + bestTranscript;
+                    showDiff(bestTranscript);
                     if (normSpeech(bestTranscript).indexOf(normSpeech(w.en)) !== -1) finalizeRecording();
                   }
                 };
@@ -725,13 +1227,16 @@
     stage.appendChild(statusEl);
     stage.appendChild(rawErrEl);
     stage.appendChild(transcriptEl);
+    stage.appendChild(diffHolder);
     stage.appendChild(playbackWrap);
     stage.appendChild(revealBox);
     stage.appendChild(selfRow);
     stage.appendChild(skipEval);
   }
 
-  /* 1) مدير الـ 40 طريقة + مفتاح تفعيل/إيقاف فئة كاملة */
+  /* ============================================================
+     1) مدير الـ 40 طريقة + مفتاح تفعيل/إيقاف فئة كاملة
+     ============================================================ */
   function openMethodsManager() {
     var prefs = loadPrefs();
     var activeSkill = "reading";
@@ -744,9 +1249,9 @@
     var presetRow = el("div", { class: "b2-preset-row" });
     presetWrap.appendChild(presetRow);
 
-    var skillHead = el("div", { class: "b2-subhead" }, t("التحكم الكامل بالفئات (ضغطة واحدة تفعّل أو تقفل المهارة كاملة):", "Toggle entire skill groups with one tap:"));
+    var skillHead = el("div", { class: "b2-subhead" }, t("التحكم الكامل بالفئات:", "Toggle entire skill groups:"));
     var skillGrid = el("div", { class: "b2-skill-grid" });
-    var countNote = el("div", { class: "b2-count-note" });
+    var countNote = el("div", { class: "b2-count-note p-ltr-num" });
     var listWrap = el("div", { class: "b2-method-list" });
 
     function showWarn(txt) {
@@ -762,7 +1267,7 @@
       if (isMuted(prefs, "speaking")) muted.push(t("التحدث", "Speaking"));
       if (muted.length === 0) { muteBanner.hidden = true; return; }
       muteBanner.hidden = false;
-      muteBanner.appendChild(el("span", null, t("تم تأجيل: ", "Temporarily skipped: ") + muted.join(" / ") + t(" (ساعتان).", " (2 hours).")));
+      muteBanner.appendChild(el("span", null, t("تم تأجيل: ", "Temporarily skipped: ") + muted.join(" / ") + t(" (2h).", " (2h).")));
       var resume = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("إلغاء التأجيل", "Resume Now"));
       resume.addEventListener("click", function () {
         prefs.muteUntil.listening = 0; prefs.muteUntil.speaking = 0;
@@ -773,7 +1278,7 @@
 
     function updateCount() {
       var on = METHODS.filter(function (m) { return Boolean(prefs.enabled[m.id]); }).length;
-      countNote.textContent = t("المفعّل حالياً: ", "Enabled: ") + on + " / " + METHODS.length;
+      countNote.textContent = toEnDigits(t("المفعّل حالياً: ", "Enabled: ") + on + " / " + METHODS.length);
     }
 
     function renderSkillGrid() {
@@ -787,7 +1292,7 @@
         var card = el("div", { class: "b2-skill-card" + (sk.id === activeSkill ? " is-selected" : "") + (allOff ? " is-off" : "") });
         var openBtn = el("button", { type: "button", class: "b2-skill-open" });
         openBtn.appendChild(el("span", { class: "b2-skill-title" }, isEn() ? sk.en : sk.ar));
-        openBtn.appendChild(el("span", { class: "b2-skill-cnt" }, onCount + " / " + skMethods.length));
+        openBtn.appendChild(el("span", { class: "b2-skill-cnt p-ltr-num" }, onCount + " / " + skMethods.length));
         openBtn.addEventListener("click", function () {
           activeSkill = sk.id; renderSkillGrid(); renderList();
         });
@@ -823,7 +1328,7 @@
         var card = el("div", { class: "b2-method-card" + (prefs.enabled[m.id] ? " is-on" : "") });
         var top = el("div", { class: "b2-method-top" });
         var info = el("div", { class: "b2-method-info" });
-        info.appendChild(el("span", { class: "b2-method-num" }, String(idx + 1)));
+        info.appendChild(el("span", { class: "b2-method-num p-ltr-num" }, String(idx + 1)));
         info.appendChild(el("span", { class: "b2-method-name" }, isEn() ? m.nameEn : m.nameAr));
 
         var acts = el("div", { class: "b2-method-actions" });
@@ -881,19 +1386,19 @@
     refreshMute(); renderSkillGrid(); renderList();
   }
 
-  /* منتقي عدد الأسئلة */
+  /* منتقي عدد الأسئلة بأرقام إنجليزية LTR */
   function buildCountPicker(wordLen, onChange) {
     var wrap = el("div", { class: "b2-count-picker" });
     wrap.appendChild(el("div", { class: "b2-subhead" }, t("عدد أسئلة الجلسة:", "Number of questions:")));
-    var row = el("div", { class: "b2-count-pills" });
+    var row = el("div", { class: "b2-count-pills", dir: "ltr" });
     var cur = getSavedCountPref();
     var choices = [
       { v: 5, label: "5" }, { v: 10, label: "10" },
       { v: 15, label: "15" }, { v: 20, label: "20" },
       { v: "all", label: t("الكل", "All") + " (" + wordLen + ")" }
     ];
-    var customInput = el("input", {
-      type: "number", min: "1", max: "200", class: "b2-count-input",
+    var customInput = makeNumInput({
+      min: "1", max: "200",
       placeholder: t("مخصّص", "Custom"),
       value: (cur !== "all" && [5, 10, 15, 20].indexOf(cur) === -1) ? String(cur) : ""
     });
@@ -905,7 +1410,7 @@
       });
     }
     choices.forEach(function (ch) {
-      var b = el("button", { type: "button", class: "secondary b2-count-pill", "data-val": String(ch.v) }, ch.label);
+      var b = el("button", { type: "button", class: "secondary b2-count-pill p-ltr-num", "data-val": String(ch.v) }, ch.label);
       b.addEventListener("click", function () {
         cur = ch.v; customInput.value = ""; saveCountPref(cur); syncActive();
         if (onChange) onChange(cur);
@@ -913,7 +1418,7 @@
       row.appendChild(b);
     });
     customInput.addEventListener("input", function () {
-      var v = parseInt(customInput.value, 10);
+      var v = parseInt(toEnDigits(customInput.value), 10);
       if (v >= 1 && v <= 200) {
         cur = v; saveCountPref(cur); syncActive();
         if (onChange) onChange(cur);
@@ -925,10 +1430,10 @@
     return { el: wrap, getCount: function () { return resolveCount(cur, wordLen); } };
   }
 
-  function openCountLaunchModal(words, title) {
+  function openCountLaunchModal(words, title, useSmartShuffle) {
     if (!words || !words.length) return;
     var modal = createModal("b2CountModal", title || t("اختر عدد أسئلة الدرس", "Choose Quiz Length"));
-    modal.body.appendChild(el("div", { class: "b2-count-note" }, t("عدد كلمات الجلسة المتاحة: ", "Available words: ") + words.length));
+    modal.body.appendChild(el("div", { class: "b2-count-note p-ltr-num" }, t("عدد كلمات الجلسة المتاحة: ", "Available words: ") + words.length));
     var picker = buildCountPicker(words.length, null);
     var goBtn = el("button", { type: "button", class: "b2-primary-btn b2-next-btn" }, t("ابدأ الجلسة الآن", "Start Session"));
     goBtn.addEventListener("click", function () {
@@ -937,14 +1442,17 @@
       startSession({
         mode: "practice",
         title: title || t("تدريب الدرس", "Lesson Practice"),
-        words: words, allPool: getLevelPool(), count: n
+        words: useSmartShuffle ? smartShuffleWords(words) : words,
+        smartOrder: Boolean(useSmartShuffle),
+        allPool: getLevelPool(),
+        count: n
       });
     });
     modal.body.appendChild(picker.el);
     modal.body.appendChild(goBtn);
   }
 
-  /* 2) تحديد كلمات معيّنة داخل الدرس */
+  /* 2) تحديد كلمات معيّنة داخل الدرس + وسم جديدة/مراجعة/متقنة */
   function openWordPicker() {
     var words = getLessonWords();
     if (!words.length) return;
@@ -977,6 +1485,7 @@
       lbl.appendChild(el("span", { class: "b2-rating-dot r-" + (rating || "none") }));
       lbl.appendChild(el("span", { class: "b2-pick-en" }, w.en));
       lbl.appendChild(el("span", { class: "b2-pick-ar" }, w.ar));
+      lbl.appendChild(buildTagBadge(w));
       grid.appendChild(lbl);
       items.push({ wid: wid, cb: cb, rating: rating });
     });
@@ -992,7 +1501,7 @@
     var picker = buildCountPicker(words.length, null);
     var foot = el("div", { class: "b2-picker-foot" });
     var qBtn = el("button", { type: "button", class: "b2-primary-btn" }, t("اختبر المحددة الآن", "Quiz Selected"));
-    var aBtn = el("button", { type: "button", class: "secondary" }, t("مراجعة ذكية", "Smart Audio"));
+    var aBtn = el("button", { type: "button", class: "secondary" }, t("استماع تلقائي", "Smart Audio"));
     qBtn.addEventListener("click", function () {
       var pick = words.filter(function (w) { return chosenSet.has(Q.ensureId(w)); });
       var use = pick.length ? pick : words;
@@ -1017,16 +1526,16 @@
     modal.body.appendChild(foot);
   }
 
-  /* 3) وضع المراجعة الذكية المتواصلة — تكرار مفتوح + مؤقت «بعد انتهاء التكرار» + سرعة بطيئة 0.5x */
+  /* 3) وضع الاستماع التلقائي والتكرار — أرقام إنجليزية LTR + زر «أعد الكلمة فقط» + شرح القواعد */
   function openSmartReview(overrideWords) {
-    var st = window.VocabB2 && window.VocabB2.getState ? window.VocabB2.getState() : { mistakes: {}, ratings: {} };
     var deck = [];
     if (overrideWords && overrideWords.length) {
       deck = overrideWords.slice();
     } else {
-      var hard = getLevelPool().filter(function (w) {
-        var wid = Q.ensureId(w);
-        return (st.mistakes && st.mistakes[wid] > 0) || (st.ratings && st.ratings[wid] === "red");
+      var pool = getLevelPool();
+      var hard = pool.filter(function (w) {
+        var s = getWordStat(w);
+        return s.bad > 0 || s.rating === "red";
       });
       deck = hard.length ? hard : getLessonWords();
     }
@@ -1036,22 +1545,28 @@
     var idx = 0, curRep = 0, playing = false, includeAr = true;
     var speed = 0.85;
     var repeatCount = getSavedRepeatPref();
-    var sleepMode = "after_repeats"; /* off | after_repeats | 5 | 15 | 30 */
+    var sleepMode = "after_repeats";
     smartStop = false;
 
     var card = el("div", { class: "b2-smart-card" });
+    var tagHolder = el("div");
     var enTxt = el("div", { class: "b2-smart-en", dir: "ltr" }, deck[0].en);
     var phTxt = el("div", { class: "b2-smart-ph", dir: "ltr" }, deck[0].phonetic || "");
     var arTxt = el("div", { class: "b2-smart-ar" }, deck[0].ar);
-    card.appendChild(enTxt); card.appendChild(phTxt); card.appendChild(arTxt);
+    var statHolder = el("div", { style: "width:100%" });
+    card.appendChild(tagHolder); card.appendChild(enTxt); card.appendChild(phTxt); card.appendChild(arTxt); card.appendChild(statHolder);
 
     var ctxHolder = el("div", { style: "width:100%" });
-    function paintCtx() {
+    function paintCtxAndMeta() {
+      while (tagHolder.firstChild) tagHolder.removeChild(tagHolder.firstChild);
+      tagHolder.appendChild(buildTagBadge(deck[idx]));
+      while (statHolder.firstChild) statHolder.removeChild(statHolder.firstChild);
+      statHolder.appendChild(buildMasteryLine(deck[idx]));
       while (ctxHolder.firstChild) ctxHolder.removeChild(ctxHolder.firstChild);
       ctxHolder.appendChild(buildWordContextBox(deck[idx], false));
     }
 
-    var quietStatus = el("div", { class: "b2-smart-quiet-status" });
+    var quietStatus = el("div", { class: "b2-smart-quiet-status p-ltr-num", dir: "ltr" });
 
     var ctrls = el("div", { class: "b2-smart-controls" });
     var prevBtn = el("button", { type: "button", class: "secondary icon-only", "aria-label": t("السابق", "Previous") });
@@ -1062,26 +1577,26 @@
     ctrls.appendChild(prevBtn); ctrls.appendChild(playBtn); ctrls.appendChild(nextBtn);
 
     var optsRow = el("div", { class: "b2-smart-opts" });
-    var speedBtn = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("السرعة: 0.85×", "Speed: 0.85x"));
+    var repeatOneBtn = el("button", { type: "button", class: "secondary b2-mini-btn p-repeat-word-btn" }, t("أعد الكلمة فقط", "Repeat word"));
+    var speedBtn = el("button", { type: "button", class: "secondary b2-mini-btn p-ltr-num" }, t("السرعة: 0.85x", "Speed: 0.85x"));
     var arBtn = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("المعنى العربي: مفعّل", "Arabic Audio: On"));
-    optsRow.appendChild(speedBtn); optsRow.appendChild(arBtn);
+    optsRow.appendChild(repeatOneBtn); optsRow.appendChild(speedBtn); optsRow.appendChild(arBtn);
 
-    /* عدد مرات التكرار المفتوح */
     var repBox = el("div", { class: "b2-count-picker" });
     repBox.appendChild(el("div", { class: "b2-subhead" }, t("عدد مرات تكرار كل كلمة:", "Repeats per word:")));
-    var repRow = el("div", { class: "b2-count-pills" });
-    var repInput = el("input", {
-      type: "number", min: "1", max: "500", class: "b2-count-input",
+    var repRow = el("div", { class: "b2-count-pills", dir: "ltr" });
+    var repInput = makeNumInput({
+      min: "1", max: "500",
       placeholder: t("مخصّص", "Custom"),
       value: [1, 2, 3, 5, 10].indexOf(repeatCount) === -1 ? String(repeatCount) : ""
     });
 
     function paintQuiet(extra) {
       var sleepLabel = sleepMode === "after_repeats"
-        ? t(" • يغلق بعد الانتهاء", " • stops after repeats")
-        : (sleepMode === "off" ? "" : (" • مؤقت " + sleepMode + "د"));
-      var repText = curRep > 0 ? (" • " + t("التكرار ", "Repeat ") + curRep + t(" من ", " of ") + repeatCount) : (" • ×" + repeatCount);
-      quietStatus.textContent = (extra ? (extra + " — ") : "") + (idx + 1) + " / " + deck.length + repText + sleepLabel;
+        ? t("يغلق بعد الانتهاء", "stops after repeats")
+        : (sleepMode === "off" ? t("بدون إغلاق", "no timer") : (sleepMode + " min"));
+      var repText = curRep > 0 ? ("Repeat " + curRep + "/" + repeatCount) : ("x" + repeatCount);
+      quietStatus.textContent = toEnDigits((extra ? (extra + " — ") : "") + (idx + 1) + " / " + deck.length + "  •  " + repText + "  •  " + sleepLabel);
     }
 
     function syncRepPills() {
@@ -1092,23 +1607,22 @@
     }
 
     [1, 2, 3, 5, 10].forEach(function (n) {
-      var b = el("button", { type: "button", class: "secondary b2-count-pill", "data-rep": String(n) }, "×" + n);
+      var b = el("button", { type: "button", class: "secondary b2-count-pill p-ltr-num", "data-rep": String(n) }, n + "x");
       b.addEventListener("click", function () {
         repeatCount = n; repInput.value = ""; saveRepeatPref(n); syncRepPills();
       });
       repRow.appendChild(b);
     });
     repInput.addEventListener("input", function () {
-      var v = parseInt(repInput.value, 10);
+      var v = parseInt(toEnDigits(repInput.value), 10);
       if (v >= 1 && v <= 500) { repeatCount = v; saveRepeatPref(v); syncRepPills(); }
     });
     repRow.appendChild(repInput);
     repBox.appendChild(repRow);
 
-    /* مؤقت الإغلاق (مع خيار «بعد انتهاء التكرار») */
     var sleepBox = el("div", { class: "b2-count-picker" });
     sleepBox.appendChild(el("div", { class: "b2-subhead" }, t("مؤقت الإغلاق:", "Sleep timer:")));
-    var sleepRow = el("div", { class: "b2-count-pills" });
+    var sleepRow = el("div", { class: "b2-count-pills", dir: "ltr" });
     var sleepChoices = [
       { id: "off", label: t("بدون إغلاق", "Off") },
       { id: "after_repeats", label: t("بعد انتهاء التكرار", "After repeats") },
@@ -1149,7 +1663,7 @@
     function showCard() {
       var w = deck[idx];
       enTxt.textContent = w.en; phTxt.textContent = w.phonetic || ""; arTxt.textContent = w.ar;
-      paintCtx();
+      paintCtxAndMeta();
       paintQuiet();
     }
 
@@ -1176,14 +1690,15 @@
       });
     }
 
-    function playDeckFromCurrent(runId) {
+    function playDeckFromCurrent(runId, startRepNum) {
       if (runId !== smartRunId || !playing || smartStop) return;
       var w = deck[idx];
       showCard();
 
       var chain = Promise.resolve(true);
       var targetReps = repeatCount;
-      for (var r = 1; r <= targetReps; r++) {
+      var firstRep = Math.max(1, Math.min(targetReps, startRepNum || 1));
+      for (var r = firstRep; r <= targetReps; r++) {
         (function (repNum) {
           chain = chain.then(function (ok) {
             if (!ok || runId !== smartRunId || !playing || smartStop) return false;
@@ -1210,14 +1725,38 @@
         }
         idx = (idx + 1) % deck.length;
         curRep = 0;
-        playDeckFromCurrent(runId);
+        playDeckFromCurrent(runId, 1);
       });
     }
 
     setPlayUi(false);
-    paintCtx();
+    paintCtxAndMeta();
     syncRepPills();
     syncSleepPills();
+
+    enTxt.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      enTxt.classList.add("p-speaking-flash");
+      setTimeout(function () { enTxt.classList.remove("p-speaking-flash"); }, 650);
+      speakNow(deck[idx].en, speed);
+    });
+
+    repeatOneBtn.addEventListener("click", function () {
+      var savedRep = Math.max(1, curRep || 1);
+      enTxt.classList.add("p-speaking-flash");
+      setTimeout(function () { enTxt.classList.remove("p-speaking-flash"); }, 650);
+      if (playing) {
+        smartRunId += 1;
+        var myId = smartRunId;
+        speakNow(deck[idx].en, speed).then(function () {
+          if (myId === smartRunId && playing && !smartStop) {
+            playDeckFromCurrent(myId, savedRep);
+          }
+        });
+      } else {
+        speakNow(deck[idx].en, speed);
+      }
+    });
 
     playBtn.addEventListener("click", function () {
       if (playing) {
@@ -1227,20 +1766,20 @@
         smartRunId += 1;
         setPlayUi(true);
         armSleepTimer();
-        playDeckFromCurrent(smartRunId);
+        playDeckFromCurrent(smartRunId, 1);
       }
     });
     prevBtn.addEventListener("click", function () {
       idx = (idx - 1 + deck.length) % deck.length; curRep = 0; showCard();
-      if (playing) { smartRunId += 1; playDeckFromCurrent(smartRunId); }
+      if (playing) { smartRunId += 1; playDeckFromCurrent(smartRunId, 1); }
     });
     nextBtn.addEventListener("click", function () {
       idx = (idx + 1) % deck.length; curRep = 0; showCard();
-      if (playing) { smartRunId += 1; playDeckFromCurrent(smartRunId); }
+      if (playing) { smartRunId += 1; playDeckFromCurrent(smartRunId, 1); }
     });
     speedBtn.addEventListener("click", function () {
       speed = speed === 0.85 ? 0.5 : (speed === 0.5 ? 1.0 : 0.85);
-      speedBtn.textContent = t("السرعة: ", "Speed: ") + speed + "×";
+      speedBtn.textContent = toEnDigits(t("السرعة: ", "Speed: ") + speed + "x");
     });
     arBtn.addEventListener("click", function () {
       includeAr = !includeAr;
@@ -1256,17 +1795,316 @@
     modal.body.appendChild(sleepBox);
   }
 
-  /* 4) تشغيل جلسة الأسئلة */
+  /* ============================================================
+     4) المراجعة الصامتة المخصّصة قبل النوم (OLED Pure Black)
+     ============================================================ */
+  function openQuietReview(overrideWords) {
+    var prev = document.getElementById("pQuietOverlay");
+    if (prev) prev.remove();
+    stopAll();
+    quietStop = false;
+
+    var cfg = loadQuietCfg();
+    var overlay = el("div", { id: "pQuietOverlay", class: "p-quiet-overlay", role: "dialog", "aria-modal": "true" });
+    var head = el("div", { class: "p-quiet-head" });
+    head.appendChild(el("div", { class: "p-quiet-title" }, t("المراجعة الصامتة قبل النوم", "Quiet Bedtime Review")));
+    var closeBtn = el("button", { type: "button", class: "secondary p-quiet-close", "aria-label": t("إغلاق", "Close") }, t("إغلاق", "Close"));
+    head.appendChild(closeBtn);
+
+    var shell = el("div", { class: "p-quiet-shell" });
+    overlay.appendChild(head);
+    overlay.appendChild(shell);
+    document.body.appendChild(overlay);
+    document.body.classList.add("b2-modal-open");
+
+    function close() {
+      quietStop = true;
+      quietRunId += 1;
+      if (quietTimer) { clearTimeout(quietTimer); quietTimer = null; }
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+      overlay.remove();
+      if (!document.querySelector(".b2-overlay") && !document.querySelector(".p-quiet-overlay")) {
+        document.body.classList.remove("b2-modal-open");
+      }
+    }
+    closeBtn.addEventListener("click", close);
+
+    function resolveDeck() {
+      var lessonW = getLessonWords();
+      var base = (overrideWords && overrideWords.length) ? overrideWords : getAllAvailableWords();
+      if (cfg.source === "lesson" && lessonW.length) base = lessonW;
+      var filtered = base;
+      if (cfg.source === "hard") {
+        var hard = base.filter(function (w) {
+          var s = getWordStat(w);
+          return s.bad > 0 || s.rating === "red" || s.rating === "yellow";
+        });
+        filtered = hard.length ? hard : base;
+      }
+      var n = cfg.count === "all" ? filtered.length : Math.min(filtered.length, Math.max(1, parseInt(toEnDigits(cfg.count), 10) || 5));
+      return filtered.slice(0, n);
+    }
+
+    function renderSetup() {
+      while (shell.firstChild) shell.removeChild(shell.firstChild);
+      var box = el("div", { class: "p-quiet-setup" });
+
+      /* مصدر الكلمات */
+      var srcBox = el("div", { class: "b2-count-picker" });
+      srcBox.appendChild(el("div", { class: "b2-subhead" }, t("الكلمات المعروضة:", "Words to review:")));
+      var srcRow = el("div", { class: "b2-count-pills" });
+      var sources = [
+        { id: "hard", label: t("الأخطاء والصعبة فقط", "Hard / Mistakes") },
+        { id: "all", label: t("كل الكلمات المتاحة", "All words") }
+      ];
+      if (getLessonWords().length > 0) sources.push({ id: "lesson", label: t("الدرس الحالي", "Current lesson") });
+      function syncSrc() {
+        Array.prototype.slice.call(srcRow.querySelectorAll("button")).forEach(function (b) {
+          b.classList.toggle("is-active", b.dataset.src === cfg.source);
+        });
+      }
+      sources.forEach(function (sc) {
+        var b = el("button", { type: "button", class: "secondary b2-count-pill", "data-src": sc.id }, sc.label);
+        b.addEventListener("click", function () { cfg.source = sc.id; saveQuietCfg(cfg); syncSrc(); });
+        srcRow.appendChild(b);
+      });
+      syncSrc();
+      srcBox.appendChild(srcRow);
+
+      /* عدد الكلمات */
+      var cntBox = el("div", { class: "b2-count-picker" });
+      cntBox.appendChild(el("div", { class: "b2-subhead" }, t("عدد الكلمات:", "Word count:")));
+      var cntRow = el("div", { class: "b2-count-pills", dir: "ltr" });
+      var cntInp = makeNumInput({
+        min: "1", max: "500",
+        placeholder: t("مخصّص", "Custom"),
+        value: (cfg.count !== "all" && [5, 10, 15].indexOf(Number(cfg.count)) === -1) ? String(cfg.count) : ""
+      });
+      function syncCnt() {
+        Array.prototype.slice.call(cntRow.querySelectorAll("button")).forEach(function (b) {
+          var v = b.dataset.cnt === "all" ? "all" : parseInt(b.dataset.cnt, 10);
+          b.classList.toggle("is-active", v === cfg.count);
+        });
+      }
+      [{ v: 5, l: "5" }, { v: 10, l: "10" }, { v: 15, l: "15" }, { v: "all", l: t("الكل", "All") }].forEach(function (ch) {
+        var b = el("button", { type: "button", class: "secondary b2-count-pill p-ltr-num", "data-cnt": String(ch.v) }, ch.l);
+        b.addEventListener("click", function () { cfg.count = ch.v; cntInp.value = ""; saveQuietCfg(cfg); syncCnt(); });
+        cntRow.appendChild(b);
+      });
+      cntInp.addEventListener("input", function () {
+        var v = parseInt(toEnDigits(cntInp.value), 10);
+        if (v >= 1 && v <= 500) { cfg.count = v; saveQuietCfg(cfg); syncCnt(); }
+      });
+      syncCnt();
+      cntRow.appendChild(cntInp);
+      cntBox.appendChild(cntRow);
+
+      /* عدد مرات التكرار */
+      var repBox = el("div", { class: "b2-count-picker" });
+      repBox.appendChild(el("div", { class: "b2-subhead" }, t("عدد مرات تكرار كل كلمة:", "Repeats per word:")));
+      var repRow = el("div", { class: "b2-count-pills", dir: "ltr" });
+      var repInp = makeNumInput({
+        min: "1", max: "500",
+        placeholder: t("مخصّص", "Custom"),
+        value: [1, 2, 3, 5, 10].indexOf(Number(cfg.repeats)) === -1 ? String(cfg.repeats) : ""
+      });
+      function syncRep() {
+        Array.prototype.slice.call(repRow.querySelectorAll("button")).forEach(function (b) {
+          b.classList.toggle("is-active", parseInt(b.dataset.rep, 10) === Number(cfg.repeats));
+        });
+      }
+      [1, 2, 3, 5, 10].forEach(function (n) {
+        var b = el("button", { type: "button", class: "secondary b2-count-pill p-ltr-num", "data-rep": String(n) }, n + "x");
+        b.addEventListener("click", function () { cfg.repeats = n; repInp.value = ""; saveQuietCfg(cfg); syncRep(); });
+        repRow.appendChild(b);
+      });
+      repInp.addEventListener("input", function () {
+        var v = parseInt(toEnDigits(repInp.value), 10);
+        if (v >= 1 && v <= 500) { cfg.repeats = v; saveQuietCfg(cfg); syncRep(); }
+      });
+      syncRep();
+      repRow.appendChild(repInp);
+      repBox.appendChild(repRow);
+
+      /* السرعة والمعنى العربي */
+      var optRow = el("div", { class: "b2-smart-opts" });
+      var spdBtn = el("button", { type: "button", class: "secondary b2-mini-btn p-ltr-num" }, t("السرعة: ", "Speed: ") + cfg.speed + "x");
+      spdBtn.addEventListener("click", function () {
+        cfg.speed = cfg.speed === 0.85 ? 0.5 : (cfg.speed === 0.5 ? 1.0 : 0.85);
+        saveQuietCfg(cfg);
+        spdBtn.textContent = toEnDigits(t("السرعة: ", "Speed: ") + cfg.speed + "x");
+      });
+      var arBtn = el("button", { type: "button", class: "secondary b2-mini-btn" }, cfg.includeAr ? t("الصوت العربي: مفعّل", "Arabic Audio: On") : t("الصوت العربي: موقوف", "Arabic Audio: Off"));
+      arBtn.addEventListener("click", function () {
+        cfg.includeAr = !cfg.includeAr;
+        saveQuietCfg(cfg);
+        arBtn.textContent = cfg.includeAr ? t("الصوت العربي: مفعّل", "Arabic Audio: On") : t("الصوت العربي: موقوف", "Arabic Audio: Off");
+      });
+      optRow.appendChild(spdBtn); optRow.appendChild(arBtn);
+
+      var startBtn = el("button", { type: "button", class: "b2-primary-btn b2-next-btn" }, t("بدء المراجعة الصامتة", "Start Quiet Review"));
+      startBtn.addEventListener("click", function () {
+        var deck = resolveDeck();
+        if (!deck.length) {
+          if (window.VocabUI && window.VocabUI.showToast) window.VocabUI.showToast(t("لا توجد كلمات متاحة حالياً", "No words available right now"));
+          return;
+        }
+        renderPlayer(deck);
+      });
+
+      box.appendChild(srcBox);
+      box.appendChild(cntBox);
+      box.appendChild(repBox);
+      box.appendChild(optRow);
+      box.appendChild(startBtn);
+      shell.appendChild(box);
+    }
+
+    function renderPlayer(deck) {
+      while (shell.firstChild) shell.removeChild(shell.firstChild);
+      var idx = 0, curRep = 0, autoOn = false;
+
+      var meta = el("div", { class: "p-quiet-meta", dir: "ltr" });
+      var card = el("div", { class: "p-quiet-card" });
+      var enEl = el("div", { class: "p-quiet-en", dir: "ltr" });
+      var phEl = el("div", { class: "p-quiet-ph", dir: "ltr" });
+      var arEl = el("div", { class: "p-quiet-ar" });
+      var statEl = el("div", { style: "width:100%" });
+      card.appendChild(meta);
+      card.appendChild(enEl);
+      card.appendChild(phEl);
+      card.appendChild(arEl);
+      card.appendChild(statEl);
+
+      var ctxWrap = el("div", { style: "width:100%" });
+
+      var ctrls = el("div", { class: "p-quiet-controls" });
+      var prevB = el("button", { type: "button", class: "p-quiet-prev" }, t("السابق", "Prev"));
+      var playB = el("button", { type: "button", class: "b2-primary-btn" }, t("تشغيل تلقائي", "Auto Play"));
+      var repOneB = el("button", { type: "button", class: "p-repeat-word-btn" }, t("أعد الكلمة فقط", "Repeat word"));
+      var nextB = el("button", { type: "button", class: "p-quiet-next" }, t("التالي", "Next"));
+      var backSetupB = el("button", { type: "button" }, t("تغيير الإعدادات", "Options"));
+      ctrls.appendChild(prevB); ctrls.appendChild(playB); ctrls.appendChild(repOneB); ctrls.appendChild(nextB); ctrls.appendChild(backSetupB);
+
+      function paint() {
+        var w = deck[idx];
+        enEl.textContent = w.en || "";
+        phEl.textContent = w.phonetic || "";
+        arEl.textContent = w.ar || "";
+        meta.textContent = toEnDigits((idx + 1) + " / " + deck.length + "  •  Repeat " + (curRep || 0) + "/" + cfg.repeats);
+        while (statEl.firstChild) statEl.removeChild(statEl.firstChild);
+        statEl.appendChild(buildMasteryLine(w));
+        while (ctxWrap.firstChild) ctxWrap.removeChild(ctxWrap.firstChild);
+        ctxWrap.appendChild(buildWordContextBox(w, false));
+      }
+
+      function pauseQuiet() {
+        quietRunId += 1;
+        autoOn = false;
+        if (quietTimer) { clearTimeout(quietTimer); quietTimer = null; }
+        try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+        playB.textContent = t("تشغيل تلقائي", "Auto Play");
+      }
+
+      function waitQ(ms, rid) {
+        return new Promise(function (res) {
+          quietTimer = setTimeout(function () { res(rid === quietRunId && autoOn && !quietStop); }, ms);
+        });
+      }
+
+      function runLoop(rid, startRep) {
+        if (rid !== quietRunId || !autoOn || quietStop) return;
+        var w = deck[idx];
+        paint();
+        var chain = Promise.resolve(true);
+        for (var r = Math.max(1, startRep || 1); r <= cfg.repeats; r++) {
+          (function (rn) {
+            chain = chain.then(function (ok) {
+              if (!ok || rid !== quietRunId || !autoOn || quietStop) return false;
+              curRep = rn;
+              paint();
+              return speakNow(w.en, cfg.speed).then(function () { return waitQ(550, rid); });
+            });
+          })(r);
+        }
+        chain.then(function (ok) {
+          if (!ok || rid !== quietRunId || !autoOn || quietStop) return false;
+          if (cfg.includeAr && w.ar) {
+            return speakNow(w.ar, 1.0, "ar-SA").then(function () { return waitQ(850, rid); });
+          }
+          return waitQ(650, rid);
+        }).then(function (ok) {
+          if (!ok || rid !== quietRunId || !autoOn || quietStop) return;
+          if (idx >= deck.length - 1) {
+            pauseQuiet();
+            meta.textContent = toEnDigits(t("اكتملت المراجعة الصامتة", "Review complete") + "  •  " + deck.length + " / " + deck.length);
+            return;
+          }
+          idx += 1; curRep = 0;
+          runLoop(rid, 1);
+        });
+      }
+
+      enEl.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        speakNow(deck[idx].en, cfg.speed);
+      });
+      repOneB.addEventListener("click", function () {
+        var keepRep = Math.max(1, curRep || 1);
+        if (autoOn) {
+          quietRunId += 1;
+          var myId = quietRunId;
+          speakNow(deck[idx].en, cfg.speed).then(function () {
+            if (myId === quietRunId && autoOn && !quietStop) runLoop(myId, keepRep);
+          });
+        } else {
+          speakNow(deck[idx].en, cfg.speed);
+        }
+      });
+      playB.addEventListener("click", function () {
+        if (autoOn) {
+          pauseQuiet();
+        } else {
+          quietStop = false;
+          autoOn = true;
+          quietRunId += 1;
+          playB.textContent = t("إيقاف مؤقت", "Pause");
+          runLoop(quietRunId, 1);
+        }
+      });
+      prevB.addEventListener("click", function () {
+        idx = (idx - 1 + deck.length) % deck.length; curRep = 0; paint();
+        if (autoOn) { quietRunId += 1; runLoop(quietRunId, 1); }
+      });
+      nextB.addEventListener("click", function () {
+        idx = (idx + 1) % deck.length; curRep = 0; paint();
+        if (autoOn) { quietRunId += 1; runLoop(quietRunId, 1); }
+      });
+      backSetupB.addEventListener("click", function () {
+        pauseQuiet();
+        renderSetup();
+      });
+
+      paint();
+      shell.appendChild(card);
+      shell.appendChild(ctxWrap);
+      shell.appendChild(ctrls);
+    }
+
+    renderSetup();
+  }
+
+  /* 5) تشغيل جلسة الأسئلة */
   function startSession(opts) {
     var words = (opts && opts.words) || [];
     if (!words.length) return;
     var pool = (opts.allPool && opts.allPool.length >= 4) ? opts.allPool : words;
     var count = Math.max(1, Number(opts.count) || resolveCount(getSavedCountPref(), words.length));
     var active = getActiveMethods();
-    var shufW = shuffle(words);
+    var orderedW = opts.smartOrder ? words.slice() : shuffle(words);
     var queue = [];
     for (var i = 0; i < count; i++) {
-      queue.push({ word: shufW[i % shufW.length], method: active[i % active.length] });
+      queue.push({ word: orderedW[i % orderedW.length], method: active[i % active.length] });
     }
     session = {
       mode: opts.mode || "practice",
@@ -1292,9 +2130,10 @@
 
     var top = el("div", { class: "b2-q-top" });
     var prog = el("div", { class: "b2-q-prog" });
-    prog.appendChild(el("span", { class: "b2-q-count" }, (session.idx + 1) + " / " + session.queue.length));
+    prog.appendChild(el("span", { class: "b2-q-count p-ltr-num" }, (session.idx + 1) + " / " + session.queue.length));
     var sk = SKILLS.filter(function (s) { return s.id === m.skill; })[0];
     prog.appendChild(el("span", { class: "b2-skill-badge" }, (isEn() ? sk.en : sk.ar) + " • " + (isEn() ? m.nameEn : m.nameAr)));
+    prog.appendChild(buildTagBadge(w));
 
     var topBtns = el("div", { class: "b2-q-top-btns" });
     var helpBtn = el("button", { type: "button", class: "secondary icon-only b2-mini-icon", title: t("شرح طريقة السؤال", "Explain method"), "aria-label": t("شرح طريقة السؤال", "Explain method") });
@@ -1326,6 +2165,7 @@
 
     var stage = el("div", { class: "b2-q-stage" });
     var feedback = el("div", { class: "b2-feedback", hidden: "hidden" });
+    var masterySlot = el("div", { hidden: "hidden", style: "width:100%" });
     var wordCtx = (m.skill !== "speaking") ? buildWordContextBox(w, true) : null;
     var nextBtn = el("button", { type: "button", class: "b2-primary-btn b2-next-btn", hidden: "hidden" }, t("السؤال التالي", "Next Question"));
     nextBtn.addEventListener("click", function () { session.idx += 1; renderQuestion(modal); });
@@ -1340,6 +2180,7 @@
         cleanupSpeaking(true);
         Q.cleanup();
         if (isOk) session.ok += 1; else session.bad += 1;
+        recordWordStat(Q.ensureId(w), isOk);
         if (window.VocabB2 && window.VocabB2.recordOutcome) {
           window.VocabB2.recordOutcome(w, isOk, m.skill);
         } else if (window.VocabMediaSlots && window.VocabMediaSlots.recordWordAttempt) {
@@ -1348,6 +2189,9 @@
         feedback.hidden = false;
         feedback.className = "b2-feedback " + (isOk ? "is-ok" : "is-bad");
         feedback.textContent = (isOk ? t("إجابة صحيحة — ", "Correct — ") : t("إجابة خاطئة — ", "Incorrect — ")) + (msg || (w.en + " = " + w.ar));
+        while (masterySlot.firstChild) masterySlot.removeChild(masterySlot.firstChild);
+        masterySlot.appendChild(buildMasteryLine(w));
+        masterySlot.hidden = false;
         if (wordCtx) wordCtx.hidden = false;
         nextBtn.hidden = false;
       }
@@ -1361,6 +2205,7 @@
     modal.body.appendChild(bar);
     modal.body.appendChild(stage);
     modal.body.appendChild(feedback);
+    modal.body.appendChild(masterySlot);
     if (wordCtx) modal.body.appendChild(wordCtx);
     modal.body.appendChild(nextBtn);
   }
@@ -1371,7 +2216,7 @@
     var pct = total ? Math.round((session.ok / total) * 100) : 0;
     var passed = pct >= 80;
     var box = el("div", { class: "b2-summary-card" });
-    box.appendChild(el("div", { class: "b2-summary-score " + (passed ? "is-ok" : "is-bad") }, session.ok + " / " + total + " (" + pct + "%)"));
+    box.appendChild(el("div", { class: "b2-summary-score p-ltr-num " + (passed ? "is-ok" : "is-bad") }, session.ok + " / " + total + " (" + pct + "%)"));
 
     if (session.mode === "quick-test" && session.levelId && session.lessonId) {
       if (passed) {
@@ -1411,7 +2256,7 @@
     modal.body.appendChild(box);
   }
 
-  /* 5) اختبار تحديد المستوى التكيفي (18 سؤالاً بدون إظهار رموز المستوى أثناء الاختبار أو فوق تسجيل الدخول) */
+  /* 6) اختبار تحديد المستوى التكيفي (18 سؤالاً بدون كشف الرمز أثناء الاختبار) */
   function getAccountKey() {
     try {
       var rawKeys = Object.keys(localStorage);
@@ -1454,8 +2299,8 @@
       var card = el("div", { class: "b2-place-intro" });
       card.appendChild(el("div", { class: "b2-prompt-big" }, t("اكتشف مستواك الفعلي قبل البدء", "Find your starting level")));
       card.appendChild(el("p", { class: "b2-summary-msg" },
-        t("18 سؤالاً تكيّفياً تبدأ بمستوى صعوبة متوسط وترتفع أو تقل تدريجياً حسب إجاباتك لتحديد أنسب نقطة بداية لك (قراءة ومعنى في السياق + 3 أسئلة استماع مع خيار التأجيل — بدون كتابة أو تحدث). تستغرق قرابة 3 دقائق فقط.",
-          "18 adaptive questions starting at medium difficulty and adjusting up or down based on your answers (reading, context, and 3 optional listening items). Takes ~3 minutes.")));
+        t("18 سؤالاً تكيّفياً تبدأ بمستوى صعوبة متوسط وترتفع أو تقل تدريجياً حسب إجاباتك لتحديد أنسب نقطة بداية لك. تستغرق قرابة 3 دقائق فقط.",
+          "18 adaptive questions starting at medium difficulty and adjusting up or down based on your answers. Takes ~3 minutes.")));
       var btns = el("div", { class: "b2-summary-btns" });
       var startBtn = el("button", { type: "button", class: "b2-primary-btn" }, t("ابدأ الاختبار الآن", "Start Test"));
       var skipBtn = el("button", { type: "button", class: "secondary" }, t("تخطّي والبدء من البداية", "Skip & Start Fresh"));
@@ -1513,10 +2358,10 @@
 
           var doneCard = el("div", { class: "b2-summary-card" });
           doneCard.appendChild(el("div", { class: "b2-prompt-sub" }, t("المستوى المقترح لك", "Recommended Level")));
-          doneCard.appendChild(el("div", { class: "b2-summary-score is-ok" }, finalCode));
+          doneCard.appendChild(el("div", { class: "b2-summary-score is-ok p-ltr-num" }, finalCode));
           doneCard.appendChild(el("div", { class: "b2-summary-msg" },
-            t("النتيجة: " + correctTotal + " / " + TOTAL_Q + ". يمكنك تغييره يدوياً أو إعادة الاختبار من الإعدادات في أي وقت.",
-              "Score: " + correctTotal + " / " + TOTAL_Q + ". Retake anytime in Settings.")));
+            toEnDigits(t("النتيجة: " + correctTotal + " / " + TOTAL_Q + ". يمكنك تغييره يدوياً أو إعادة الاختبار من الإعدادات في أي وقت.",
+              "Score: " + correctTotal + " / " + TOTAL_Q + ". Retake anytime in Settings."))));
           var goBtn = el("button", { type: "button", class: "b2-primary-btn" }, t("الانتقال إلى " + finalCode, "Go to " + finalCode));
           goBtn.addEventListener("click", function () {
             modal.close();
@@ -1536,7 +2381,7 @@
         var answered = false;
 
         var top = el("div", { class: "b2-q-top" });
-        top.appendChild(el("span", { class: "b2-q-count" }, (qIdx + 1) + " / " + TOTAL_Q));
+        top.appendChild(el("span", { class: "b2-q-count p-ltr-num" }, (qIdx + 1) + " / " + TOTAL_Q));
         top.appendChild(el("span", { class: "b2-skill-badge" }, difficultyLabel(lvlIdx)));
         if (isListen) {
           var noAud = el("button", { type: "button", class: "secondary b2-skip-btn" }, t("ما أقدر أسمع الحين", "Can't listen now"));
@@ -1638,20 +2483,19 @@
     if (placementPromptChecked) return;
     if (isLoginScreenVisible()) return;
     var accKey = getAccountKey();
-    /* لا يظهر تلقائياً في وضع الضيف — يبقى متاحاً من الإعدادات */
     if (!accKey || accKey === "guest" || accKey === "default") {
       placementPromptChecked = true;
       return;
     }
     try { if (localStorage.getItem(placementStorageKey())) { placementPromptChecked = true; return; } } catch (e) {}
-    if (document.querySelector(".b2-overlay")) return;
+    if (document.querySelector(".b2-overlay") || document.querySelector(".p-quiet-overlay")) return;
     var lessonView = document.getElementById("lessonView");
     if (lessonView && !lessonView.hidden && lessonView.offsetParent !== null) return;
     placementPromptChecked = true;
     openPlacementTest(false);
   }
 
-  /* 6) تنظيف المعرفات الخام */
+  /* 7) تنظيف المعرفات الخام */
   var rawIdRe = /\b([a-z][0-9])_([a-z0-9-]+)_(\d+)_([a-zA-Z-]+)\b/g;
   function buildArabicMap() {
     var map = {};
@@ -1690,7 +2534,7 @@
     cleaningIds = false;
   }
 
-  /* 7) أزرار «خذ الدرس» / «اختبر فقط (5)» */
+  /* 8) أزرار المستويات والدروس: خلط ذكي + مراجعة صامتة + نسخ الكلمات الصعبة */
   function decorateLessonsGrid(lvl) {
     var grid = document.getElementById("lessonsGrid");
     if (!grid || !lvl || !lvl.lessons) return;
@@ -1725,7 +2569,7 @@
     var sp = document.getElementById("b2StartQuizLabel");
     if (!sp) return;
     var pref = getSavedCountPref();
-    sp.textContent = t("ابدأ أسئلة (", "Start Quiz (") + (pref === "all" ? t("الكل", "All") : pref) + ")";
+    sp.textContent = toEnDigits(t("ابدأ أسئلة (", "Start Quiz (") + (pref === "all" ? t("الكل", "All") : pref) + ")");
   }
 
   function mountLevelHeader() {
@@ -1740,7 +2584,12 @@
     b2.appendChild(icon("headphones", 16));
     b2.appendChild(el("span", null, t("استماع تلقائي", "Auto Audio")));
     b2.addEventListener("click", function () { openSmartReview(null); });
-    bar.appendChild(b1); bar.appendChild(b2);
+    var bQuiet = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review"));
+    bQuiet.addEventListener("click", function () { openQuietReview(getLevelPool()); });
+    var bCopy = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("نسخ الصعبة", "Copy Hard"));
+    bCopy.addEventListener("click", function () { copyHardWordsAction(getLevelPool()); });
+
+    bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(bQuiet); bar.appendChild(bCopy);
     var grid = document.getElementById("lessonsGrid");
     if (grid && grid.parentElement) grid.parentElement.insertBefore(bar, grid);
     else lv.appendChild(bar);
@@ -1757,7 +2606,13 @@
       var words = getLessonWords();
       var sel = selectedByLesson[lessonKey()] || [];
       var pick = sel.length ? words.filter(function (w) { return sel.indexOf(Q.ensureId(w)) !== -1; }) : words;
-      openCountLaunchModal(pick.length ? pick : words, t("تدريب الدرس (اختر العدد)", "Lesson Practice"));
+      openCountLaunchModal(pick.length ? pick : words, t("تدريب الدرس (اختر العدد)", "Lesson Practice"), false);
+    });
+    var bSmart = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("خلط ذكي", "Smart Shuffle"));
+    bSmart.addEventListener("click", function () {
+      var words = getLessonWords();
+      if (!words.length) return;
+      openCountLaunchModal(smartShuffleWords(words), t("خلط ذكي (الأصعب أولاً)", "Smart Shuffle (Hardest First)"), true);
     });
     var bPick = el("button", { type: "button", class: "secondary b2-tb-btn" });
     bPick.appendChild(icon("list", 15));
@@ -1776,7 +2631,23 @@
       var pick = sel.length ? words.filter(function (w) { return sel.indexOf(Q.ensureId(w)) !== -1; }) : [];
       openSmartReview(pick.length ? pick : words);
     });
-    bar.appendChild(bStart); bar.appendChild(bPick); bar.appendChild(bMeth); bar.appendChild(bAudio);
+    var bQuiet = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review"));
+    bQuiet.addEventListener("click", function () {
+      openQuietReview(getLessonWords());
+    });
+    var bCopy = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("نسخ الصعبة", "Copy Hard"));
+    bCopy.addEventListener("click", function () {
+      copyHardWordsAction(getLessonWords());
+    });
+
+    bar.appendChild(bStart);
+    bar.appendChild(bSmart);
+    bar.appendChild(bPick);
+    bar.appendChild(bMeth);
+    bar.appendChild(bAudio);
+    bar.appendChild(bQuiet);
+    bar.appendChild(bCopy);
+
     var tabs = lv.querySelector(".lesson-tabs");
     if (tabs && tabs.parentElement === lv) lv.insertBefore(bar, tabs.nextSibling);
     else lv.insertBefore(bar, lv.firstChild);
@@ -1800,7 +2671,7 @@
     anchor.parentElement.insertBefore(pBtn, btn.nextSibling);
   }
 
-  /* النقر على أي كلمة إنجليزية في أي مكان بالموقع لسماع نطقها فوراً مع وميض خفيف */
+  /* النقر على أي كلمة إنجليزية لسماع نطقها فوراً مع وميض خفيف */
   function extractEnglishWordAtPoint(ev) {
     var txt = "";
     try {
@@ -1832,11 +2703,11 @@
     document.addEventListener("click", function (ev) {
       var tEl = ev.target;
       if (!tEl || !tEl.closest) return;
-      if (tEl.closest("button, input, textarea, select, a, audio, .p-dd-wrap, .b2-mic-btn, .b2-opt-btn")) return;
+      if (tEl.closest("button, input, textarea, select, a, audio, .p-dd-wrap, .b2-mic-btn, .b2-opt-btn, .b2-word-ctx-ex, .p-quiet-en, .b2-smart-en")) return;
 
       var spoken = "";
       var raw = (tEl.textContent || "").trim();
-      if (tEl.classList && (tEl.classList.contains("b2-prompt-big") || tEl.classList.contains("b2-smart-en") || tEl.classList.contains("b2-pick-en") || tEl.classList.contains("word-en"))) {
+      if (tEl.classList && (tEl.classList.contains("b2-prompt-big") || tEl.classList.contains("b2-pick-en") || tEl.classList.contains("word-en"))) {
         if (/^[A-Za-z][A-Za-z'\- ]{0,45}$/.test(raw)) spoken = raw;
       } else if (/^[A-Za-z][A-Za-z'\- ]{0,45}$/.test(raw)) {
         spoken = raw;
@@ -1846,7 +2717,7 @@
 
       if (spoken) {
         tEl.classList.add("p-speaking-flash");
-        setTimeout(function () { tEl.classList.remove("p-speaking-flash"); }, 700);
+        setTimeout(function () { tEl.classList.remove("p-speaking-flash"); }, 650);
         speakNow(spoken, 0.92);
       }
     });
@@ -1880,7 +2751,10 @@
     openMethodsManager: openMethodsManager,
     openWordPicker: openWordPicker,
     openSmartReview: openSmartReview,
+    openQuietReview: openQuietReview,
     openPlacementTest: openPlacementTest,
+    copyHardWords: copyHardWordsAction,
+    smartShuffleWords: smartShuffleWords,
     startSession: startSession,
     decorateLessonsGrid: decorateLessonsGrid,
     mountLevelHeader: mountLevelHeader
