@@ -3,13 +3,20 @@
   "targetTotalWords": 15000,
   "wordsPerLesson": 20,
   "totalLessons": 750,
-  "statusNote": "Full word banks are deferred until UI and 40 question methods are finalized.",
+  "statusNote": "Balanced CEFR distribution aligned with index.json. Full word banks are added incrementally in 20-word lessons; specialized domains are planned as separate packs.",
+  "wordSchema": ["en", "ar", "phonetic", "pos", "example", "exampleAr"],
   "levels": [
-    { "id": "a1", "file": "data/a1.json", "targetWords": 1500, "targetLessons": 75, "status": "demo-40-words" },
-    { "id": "a2", "file": "data/a2.json", "targetWords": 2000, "targetLessons": 100, "status": "pending" },
+    { "id": "a1", "file": "data/a1.json", "targetWords": 1000, "targetLessons": 50, "status": "demo-40-words" },
+    { "id": "a2", "file": "data/a2.json", "targetWords": 1500, "targetLessons": 75, "status": "pending" },
     { "id": "b1", "file": "data/b1.json", "targetWords": 2500, "targetLessons": 125, "status": "pending" },
     { "id": "b2", "file": "data/b2.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" },
-    { "id": "c1", "file": "data/c1.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" },
-    { "id": "c2", "file": "data/c2.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" }
+    { "id": "c1", "file": "data/c1.json", "targetWords": 3500, "targetLessons": 175, "status": "pending" },
+    { "id": "c2", "file": "data/c2.json", "targetWords": 3500, "targetLessons": 175, "status": "pending" }
+  ],
+  "plannedPacks": [
+    { "id": "business-interviews", "title": "إنجليزية العمل والمقابلات", "status": "planned" },
+    { "id": "computer-science", "title": "علوم الحاسب", "status": "planned" },
+    { "id": "medicine", "title": "الطب", "status": "planned" },
+    { "id": "engineering", "title": "الهندسة", "status": "planned" }
   ]
 }
