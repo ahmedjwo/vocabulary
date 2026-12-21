@@ -32,7 +32,7 @@
   var quietStop = false;
   var mp3Cache = { enabled: false, files: {} };
 
-  /* موارد المايك والتسجيل والتشغيل المحلي */
+  /* موارد المايك والتسجيل والتشغيل المحلي عبر AudioContext (يعمل من أول ضغطة على أندرويد) */
   var activeRec = null;
   var activeRecorder = null;
   var activeMicStream = null;
@@ -46,9 +46,16 @@
   var activeAutoStop = null;
   var activeSrDelay = null;
   var activeRecordedUrl = null;
+  var activeRecordedBlob = null;
+  var activeRecordedPcm = null;
+  var activeRecordedRate = 44100;
+  var activeRecordedPeak = 0;
   var activePreloadedAudio = null;
+  var activePlayCtx = null;
+  var activePlaySource = null;
   var activePlaybackAudio = null;
   var activePlaybackTimer = null;
+  var compareSeqId = 0;
 
   var cleaningIds = false;
   var placementPromptChecked = false;
@@ -73,7 +80,8 @@
     today: "اليوم", tomorrow: "غداً", yesterday: "أمس", now: "الآن", here: "هنا",
     there: "هناك", very: "جداً", much: "كثيراً", many: "كثير", easy: "سهل",
     hard: "صعب", right: "صحيح", wrong: "خطأ", man: "رجل", woman: "امرأة",
-    child: "طفل", teacher: "معلم", student: "طالب", money: "مال", city: "مدينة"
+    child: "طفل", teacher: "معلم", student: "طالب", money: "مال", city: "مدينة",
+    pen: "قلم"
   };
 
   var IRREG_VERBS = {
@@ -524,10 +532,47 @@
     return s;
   }
 
+  /* ============================================================
+     إدارة موارد الصوت والتسجيل + التشغيل الفوري عبر AudioContext
+     ============================================================ */
+  function ensurePlayCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      if (!activePlayCtx || activePlayCtx.state === "closed") {
+        activePlayCtx = new AC();
+      }
+      if (activePlayCtx.state === "suspended") {
+        activePlayCtx.resume().catch(function () {});
+      }
+      return activePlayCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function concatFloat32(chunks) {
+    var totalLen = 0;
+    for (var i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
+    if (totalLen === 0) return null;
+    var out = new Float32Array(totalLen);
+    var offset = 0;
+    for (var c = 0; c < chunks.length; c++) {
+      out.set(chunks[c], offset);
+      offset += chunks[c].length;
+    }
+    return out;
+  }
+
   function stopPlaybackOnly() {
+    compareSeqId += 1;
     if (activePlaybackTimer) { clearInterval(activePlaybackTimer); activePlaybackTimer = null; }
+    if (activePlaySource) {
+      try { activePlaySource.onended = null; activePlaySource.stop(); activePlaySource.disconnect(); } catch (e) {}
+      activePlaySource = null;
+    }
     if (activePlaybackAudio) {
-      try { activePlaybackAudio.pause(); activePlaybackAudio.currentTime = 0; } catch (e) {}
+      try { activePlaybackAudio.onended = null; activePlaybackAudio.onerror = null; activePlaybackAudio.pause(); activePlaybackAudio.currentTime = 0; } catch (e) {}
       activePlaybackAudio = null;
     }
   }
@@ -574,6 +619,9 @@
   function revokeRecordedUrl() {
     stopPlaybackOnly();
     activePreloadedAudio = null;
+    activeRecordedBlob = null;
+    activeRecordedPcm = null;
+    activeRecordedPeak = 0;
     if (activeRecordedUrl) { try { URL.revokeObjectURL(activeRecordedUrl); } catch (e) {} activeRecordedUrl = null; }
   }
 
@@ -626,6 +674,26 @@
     return toEnDigits(n.toFixed(1) + "s");
   }
 
+  function waitForTtsDone(maxWaitMs) {
+    return new Promise(function (resolve) {
+      if (!("speechSynthesis" in window)) { setTimeout(resolve, 250); return; }
+      var start = Date.now();
+      var sawSpeaking = false;
+      function tick() {
+        var elapsed = Date.now() - start;
+        var busy = false;
+        try { busy = Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending); } catch (e) {}
+        if (busy) sawSpeaking = true;
+        if ((!busy && (sawSpeaking || elapsed >= 420)) || elapsed >= maxWaitMs) {
+          resolve();
+          return;
+        }
+        setTimeout(tick, 90);
+      }
+      setTimeout(tick, 140);
+    });
+  }
+
   function speakNow(text, rate, langOverride) {
     var clean = String(text || "").trim();
     if (!clean) return Promise.resolve();
@@ -634,26 +702,41 @@
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
 
     return new Promise(function (resolve) {
+      var settled = false;
+      var safetyMs = Math.max(2400, Math.min(10000, clean.length * 180 + 1800));
+      var timer = setTimeout(function () { done(); }, safetyMs);
+      function done() {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      }
+
       if (langOverride) {
-        if (!("speechSynthesis" in window)) { resolve(); return; }
+        if (!("speechSynthesis" in window)) { done(); return; }
         try {
           var u = new SpeechSynthesisUtterance(clean);
           u.lang = langOverride; u.rate = targetRate; u.pitch = 1.0; u.__pBypassSpeed = true;
-          u.onend = function () { resolve(); }; u.onerror = function () { resolve(); };
+          u.onend = done; u.onerror = done;
           window.speechSynthesis.speak(u);
-        } catch (e) { resolve(); }
+        } catch (e) { done(); }
         return;
       }
       if (window.VocabB2 && window.VocabB2.speak) {
-        try { Promise.resolve(window.VocabB2.speak(clean, { rate: targetRate })).then(resolve, resolve); return; } catch (e) {}
+        try {
+          Promise.resolve(window.VocabB2.speak(clean, { rate: targetRate })).then(function () {
+            waitForTtsDone(safetyMs - 200).then(done);
+          }, done);
+          return;
+        } catch (e) {}
       }
-      if (!("speechSynthesis" in window)) { resolve(); return; }
+      if (!("speechSynthesis" in window)) { done(); return; }
       try {
         var u2 = new SpeechSynthesisUtterance(clean);
         u2.lang = "en-US"; u2.rate = targetRate; u2.pitch = 1.0; u2.__pBypassSpeed = true;
-        u2.onend = function () { resolve(); }; u2.onerror = function () { resolve(); };
+        u2.onend = done; u2.onerror = done;
         window.speechSynthesis.speak(u2);
-      } catch (e) { resolve(); }
+      } catch (e) { done(); }
     });
   }
 
@@ -843,7 +926,7 @@
       var isLong = clean.length >= 7;
       var comp = isLong ? ("more " + clean) : (clean.endsWith("y") ? (clean.slice(0, -1) + "ier") : (clean.endsWith("e") ? clean + "r" : clean + "er"));
       var sup = isLong ? ("the most " + clean) : (clean.endsWith("y") ? ("the " + clean.slice(0, -1) + "iest") : (clean.endsWith("e") ? "the " + clean + "st" : "the " + clean + "est"));
-      return { title: t("قاعدة الصفة (المقارنة)", "Adjective Rule"), forms: clean + "  →  " + comp + "  →  " + sup, rule: isLong ? t("للمقارنة (more) وللتفضيل (the most).", "Longer adjective.") : t("للمقارنة (-er) وللتفضيل (-est).", "Short adjective.") };
+      return { title: t("قاعدة الصفة (المقارنة)", "Adjective Rule"), forms: clean + "  →  " + comp + "  →  the " + sup, rule: isLong ? t("للمقارنة (more) وللتفضيل (the most).", "Longer adjective.") : t("للمقارنة (-er) وللتفضيل (-est).", "Short adjective.") };
     }
     if (posInfo.code === "conj") return { title: t("قاعدة أداة الربط", "Conjunction Rule"), forms: "Clause A  +  " + clean + "  +  Clause B", rule: t("تربط بين كلمتين أو جملتين.", "Connects clauses.") };
     if (posInfo.code === "prep") return { title: t("قاعدة حرف الجر", "Preposition Rule"), forms: clean + "  +  noun / pronoun / verb-ing", rule: t("يأتي بعده اسم أو ضمير أو (-ing).", "Followed by noun/pronoun/-ing.") };
@@ -1025,9 +1108,10 @@
   }
 
   /* ============================================================
-     محرّك التحدث v12:
-     - تجهيز عنصر الصوت فور التسجيل ليشتغل من أول ضغطة على أندرويد
-     - «اسمع الكلمة وقارن بنفسك» يشغّل النطق المرجعي ثم تسجيلك وراء بعض تلقائياً
+     محرّك التحدث v13:
+     - التشغيل الأساسي عبر AudioContext + AudioBufferSourceNode من عينات PCM الخام
+     - تشغيل فوري من أول ضغطة على أندرويد (مع تعزيز بسيط إذا كان الصوت منخفضاً)
+     - «اسمع الكلمة وقارن بنفسك» يفتح السياق الصوتي فوراً ثم يشغّل المرجع -> تسجيلك وراء بعض
      ============================================================ */
   function renderSpeakingQuestion(ctx) {
     cleanupSpeaking(false);
@@ -1112,6 +1196,10 @@
     var pcmChunks = [], pcmRate = 44100, mrChunks = [], mrMime = "";
     var recStartMs = 0, savedDurationSec = 0, peakSeen = 0, srBest = "", srErr = "";
 
+    function hasRecordingReady() {
+      return Boolean((activeRecordedPcm && activeRecordedPcm.length > 0) || activeRecordedUrl || activeRecordedBlob);
+    }
+
     function showDiff(heardText) {
       while (diffHolder.firstChild) diffHolder.removeChild(diffHolder.firstChild);
       if (!heardText) { diffHolder.hidden = true; return; }
@@ -1141,19 +1229,28 @@
       recFill.style.width = "0%";
       recDurEl.textContent = formatSec(savedDurationSec);
       recPlayBtn.textContent = t("تشغيل ▶", "Play ▶");
+      compareListenBtn.classList.remove("is-playing-step");
+      compareListenBtn.textContent = t("اسمع الكلمة وقارن بنفسك", "Listen & compare");
     }
 
-    function setupCustomPlayer(blob, durSec) {
+    function setupCustomPlayer(blob, durSec, pcmData, sampleRate, peak) {
       revokeRecordedUrl();
-      activeRecordedUrl = URL.createObjectURL(blob);
+      activeRecordedBlob = blob || null;
+      activeRecordedPcm = pcmData || null;
+      activeRecordedRate = sampleRate || 44100;
+      activeRecordedPeak = Number(peak) || 0;
       savedDurationSec = Math.max(0.2, Number(durSec) || 0.2);
 
-      /* تجهيز عنصر الصوت مسبقاً ليشتغل من أول ضغطة على أندرويد */
-      var pre = new Audio();
-      pre.preload = "auto";
-      pre.src = activeRecordedUrl;
-      try { pre.load(); } catch (e) {}
-      activePreloadedAudio = pre;
+      if (blob) {
+        activeRecordedUrl = URL.createObjectURL(blob);
+        try {
+          var pre = new Audio();
+          pre.preload = "auto";
+          pre.src = activeRecordedUrl;
+          pre.load();
+          activePreloadedAudio = pre;
+        } catch (e) {}
+      }
 
       recFill.style.width = "0%";
       recDurEl.textContent = formatSec(savedDurationSec);
@@ -1161,25 +1258,30 @@
       recPlayer.hidden = false;
     }
 
-    function playUserRecording(onDone) {
-      if (!activeRecordedUrl) { if (onDone) onDone(); return; }
-      stopPlaybackOnly();
-      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
-
+    function playViaHtmlAudio(onDone) {
+      if (!activeRecordedUrl) {
+        resetPlayUi();
+        if (onDone) onDone();
+        return;
+      }
       var aud = activePreloadedAudio || new Audio(activeRecordedUrl);
       try { aud.currentTime = 0; } catch (e) {}
       activePlaybackAudio = aud;
       var playStart = Date.now();
       recPlayBtn.textContent = t("إيقاف ■", "Stop ■");
 
-      aud.onended = function () {
-        resetPlayUi();
+      function finishHtml() {
+        stopPlaybackOnly();
+        recFill.style.width = "0%";
+        recDurEl.textContent = formatSec(savedDurationSec);
+        recPlayBtn.textContent = t("تشغيل ▶", "Play ▶");
         if (onDone) onDone();
-      };
+      }
+
+      aud.onended = finishHtml;
       aud.onerror = function () {
-        resetPlayUi();
+        finishHtml();
         statusEl.textContent = t("تعذر تشغيل التسجيل على هذا الجهاز.", "Playback failed on this device.");
-        if (onDone) onDone();
       };
 
       activePlaybackTimer = setInterval(function () {
@@ -1187,48 +1289,159 @@
         var pos = (aud.currentTime && isFinite(aud.currentTime)) ? aud.currentTime : ((Date.now() - playStart) / 1000);
         recFill.style.width = Math.min(100, Math.max(0, (pos / total) * 100)) + "%";
         recDurEl.textContent = formatSec(Math.min(total, pos));
-        if (pos >= total + 0.15 && aud.ended) {
-          resetPlayUi();
-          if (onDone) onDone();
-        }
-      }, 80);
+        if (pos >= total + 0.18 && aud.ended) finishHtml();
+      }, 60);
 
       var p = aud.play();
       if (p && typeof p.catch === "function") {
         p.catch(function () {
-          resetPlayUi();
-          statusEl.textContent = t("اضغط «تشغيل» مرة أخرى لسماع تسجيلك.", "Tap Play again to hear your recording.");
-          if (onDone) onDone();
+          finishHtml();
+          statusEl.textContent = t("تأكد من رفع مستوى صوت الجهاز ثم أعد المحاولة.", "Check device volume and tap Play again.");
         });
       }
     }
 
+    function playAudioBufferOnCtx(pCtx, audioBuf, gainVal, onDone) {
+      var src = pCtx.createBufferSource();
+      src.buffer = audioBuf;
+      var gainNode = pCtx.createGain();
+      gainNode.gain.value = gainVal;
+      src.connect(gainNode);
+      gainNode.connect(pCtx.destination);
+      activePlaySource = src;
+
+      var dur = Math.max(0.15, Number(audioBuf.duration) || savedDurationSec);
+      var playStart = Date.now();
+      recPlayBtn.textContent = t("إيقاف ■", "Stop ■");
+
+      var finished = false;
+      function finishBuf() {
+        if (finished) return;
+        finished = true;
+        if (activePlaybackTimer) { clearInterval(activePlaybackTimer); activePlaybackTimer = null; }
+        try { src.onended = null; src.disconnect(); gainNode.disconnect(); } catch (e) {}
+        activePlaySource = null;
+        recFill.style.width = "0%";
+        recDurEl.textContent = formatSec(savedDurationSec);
+        recPlayBtn.textContent = t("تشغيل ▶", "Play ▶");
+        if (onDone) onDone();
+      }
+
+      src.onended = finishBuf;
+      activePlaybackTimer = setInterval(function () {
+        var pos = (Date.now() - playStart) / 1000;
+        recFill.style.width = Math.min(100, Math.max(0, (pos / dur) * 100)) + "%";
+        recDurEl.textContent = formatSec(Math.min(dur, pos));
+        if (pos >= dur + 0.25) finishBuf();
+      }, 60);
+
+      try {
+        src.start(0);
+      } catch (eStart) {
+        finishBuf();
+        playViaHtmlAudio(onDone);
+      }
+    }
+
+    function playPcmBuffer(onDone) {
+      var pCtx = ensurePlayCtx();
+      if (!pCtx) { playViaHtmlAudio(onDone); return; }
+
+      var pcm = activeRecordedPcm;
+      var sr = Math.max(8000, Math.round(activeRecordedRate || pCtx.sampleRate || 44100));
+      var peak = activeRecordedPeak || 0;
+      var gainVal = (peak > 0.015 && peak < 0.35) ? Math.min(2.4, 0.55 / peak) : 1.0;
+
+      function startNow() {
+        try {
+          var buf = pCtx.createBuffer(1, pcm.length, sr);
+          var ch = buf.getChannelData(0);
+          for (var i = 0; i < pcm.length; i++) {
+            ch[i] = pcm[i];
+          }
+          playAudioBufferOnCtx(pCtx, buf, gainVal, onDone);
+        } catch (eBuf) {
+          playViaHtmlAudio(onDone);
+        }
+      }
+
+      if (pCtx.state === "suspended") {
+        pCtx.resume().then(startNow, function () { playViaHtmlAudio(onDone); });
+      } else {
+        startNow();
+      }
+    }
+
+    function playUserRecording(onDone) {
+      if (!hasRecordingReady()) { if (onDone) onDone(); return; }
+      stopPlaybackOnly();
+      try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+
+      /* المسار 1 (الأكثر موثوقية على أندرويد): تشغيل عينات PCM مباشرة عبر AudioContext */
+      if (activeRecordedPcm && activeRecordedPcm.length > 0) {
+        playPcmBuffer(onDone);
+        return;
+      }
+
+      /* المسار 2: فك تشفير Blob عبر decodeAudioData */
+      var pCtx = ensurePlayCtx();
+      if (pCtx && activeRecordedBlob && typeof activeRecordedBlob.arrayBuffer === "function") {
+        activeRecordedBlob.arrayBuffer().then(function (arrBuf) {
+          return new Promise(function (resolve, reject) {
+            try {
+              var maybeP = pCtx.decodeAudioData(arrBuf, resolve, reject);
+              if (maybeP && typeof maybeP.then === "function") maybeP.then(resolve, reject);
+            } catch (eDec) { reject(eDec); }
+          });
+        }).then(function (decoded) {
+          playAudioBufferOnCtx(pCtx, decoded, 1.0, onDone);
+        }).catch(function () {
+          playViaHtmlAudio(onDone);
+        });
+        return;
+      }
+
+      /* المسار 3: احتياطي عبر عنصر Audio */
+      playViaHtmlAudio(onDone);
+    }
+
     recPlayBtn.addEventListener("click", function () {
-      if (!activeRecordedUrl) return;
-      if (activePlaybackAudio && !activePlaybackAudio.paused) { resetPlayUi(); return; }
+      if (!hasRecordingReady()) return;
+      if (activePlaySource || (activePlaybackAudio && !activePlaybackAudio.paused)) {
+        resetPlayUi();
+        return;
+      }
       playUserRecording(null);
     });
 
-    /* زر «اسمع الكلمة وقارن بنفسك»: يشغّل النطق المرجعي ثم تسجيلك وراء بعض! */
+    /* زر «اسمع الكلمة وقارن بنفسك»: يفتح AudioContext فوراً ثم يشغّل المرجع يليه تسجيلك وراء بعض */
     compareListenBtn.addEventListener("click", function () {
       revealBox.hidden = false;
       selfRow.hidden = false;
+      stopPlaybackOnly();
+      ensurePlayCtx();
+      var mySeq = ++compareSeqId;
+
       compareListenBtn.classList.add("is-playing-step");
       compareListenBtn.textContent = t("1) النطق المرجعي...", "1) Reference...");
 
       ctx.speak(w.en, getGlobalSpeed()).then(function () {
-        if (!activeRecordedUrl) {
+        if (mySeq !== compareSeqId || ctx.isDone()) return;
+        if (!hasRecordingReady()) {
           compareListenBtn.classList.remove("is-playing-step");
           compareListenBtn.textContent = t("اسمع الكلمة وقارن بنفسك", "Listen & compare");
           return;
         }
         compareListenBtn.textContent = t("2) تسجيلك الآن...", "2) Your voice...");
         setTimeout(function () {
+          if (mySeq !== compareSeqId || ctx.isDone()) return;
           playUserRecording(function () {
-            compareListenBtn.classList.remove("is-playing-step");
-            compareListenBtn.textContent = t("اسمع الكلمة وقارن بنفسك", "Listen & compare");
+            if (mySeq === compareSeqId) {
+              compareListenBtn.classList.remove("is-playing-step");
+              compareListenBtn.textContent = t("اسمع الكلمة وقارن بنفسك", "Listen & compare");
+            }
           });
-        }, 420);
+        }, 380);
       });
     });
 
@@ -1242,20 +1455,22 @@
 
       function finalizeFromData() {
         stopMicStreamOnly();
+        var mergedPcm = concatFloat32(savedChunks);
         var wav = encodeWavBlob(savedChunks, savedRate);
-        if (wav && wav.blob && wav.blob.size > 200) {
-          setupCustomPlayer(wav.blob, wav.durationSec);
+        if (mergedPcm && mergedPcm.length > 500) {
+          var dur = wav ? wav.durationSec : Math.max(0.2, mergedPcm.length / savedRate);
+          setupCustomPlayer(wav ? wav.blob : null, dur, mergedPcm, savedRate, savedPeak);
           showSelfCheck(
             savedPeak < 0.015
-              ? t("تم التسجيل (" + formatSec(wav.durationSec) + ") لكن الصوت منخفض — قرّب المايك.", "Recorded (" + formatSec(wav.durationSec) + ") — low volume.")
-              : t("تم التسجيل (" + formatSec(wav.durationSec) + ")! اضغط «تشغيل» أو «اسمع الكلمة وقارن بنفسك».", "Recorded (" + formatSec(wav.durationSec) + ")! Tap Play or Compare.")
+              ? t("تم التسجيل (" + formatSec(dur) + ") لكن الصوت منخفض — قرّب المايك.", "Recorded (" + formatSec(dur) + ") — low volume.")
+              : t("تم التسجيل (" + formatSec(dur) + ")! اضغط «تشغيل» أو «اسمع الكلمة وقارن بنفسك».", "Recorded (" + formatSec(dur) + ")! Tap Play or Compare.")
           );
           return;
         }
         if (mrChunks.length > 0) {
           var fbBlob = new Blob(mrChunks, { type: mrMime || "audio/webm" });
           if (fbBlob.size > 150) {
-            setupCustomPlayer(fbBlob, Math.max(0.2, elapsedSec));
+            setupCustomPlayer(fbBlob, Math.max(0.2, elapsedSec), null, savedRate, savedPeak);
             showSelfCheck(t("تم التسجيل (" + formatSec(Math.max(0.2, elapsedSec)) + ")!", "Recorded!"));
             return;
           }

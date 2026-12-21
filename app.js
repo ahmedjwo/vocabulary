@@ -942,7 +942,7 @@
       }
       renderAll();
     } catch (err) {
-      loadErrorMsg = err && err.message ? err.message : "Failed to load data/index.json";
+      loadErrorMsg = err && err.message ? err.message : "Content currently unavailable";
       renderAll();
     }
   }
@@ -962,7 +962,7 @@
       return parsed;
     } catch (err) {
       showToast(
-        (state.lang === "ar" ? "تعذر تحميل ملف المستوى: " : "Failed to load level: ") + meta.file,
+        (state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable"),
         "error"
       );
       return null;
@@ -1306,7 +1306,7 @@
     if (eta) {
       if (allWordsFlat.length === 0) {
         eta.textContent = loadErrorMsg
-          ? (state.lang === "ar" ? "تعذر تحميل ملفات الدروس" : "Could not load lessons")
+          ? (state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable")
           : (state.lang === "ar" ? "جاري تحميل الدروس..." : "Loading lessons...");
       } else if (todayCount >= goal) {
         eta.textContent = state.lang === "ar" ? "اكتمل هدف اليوم" : "Daily goal reached";
@@ -1383,7 +1383,7 @@
       if (wordEl) wordEl.textContent = "-";
       if (phonEl) phonEl.textContent = "";
       if (meanEl) meanEl.textContent = loadErrorMsg
-        ? (state.lang === "ar" ? "تعذر تحميل ملفات الدروس." : "Could not load lesson files.")
+        ? (state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable")
         : "";
       if (exEl) exEl.textContent = "";
       return;
@@ -1591,7 +1591,7 @@
     if (!lvl) {
       $("lessonsGrid").replaceChildren(el("div", {
         class: "card muted small",
-        text: state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Could not load lessons."
+        text: state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable"
       }));
       return;
     }

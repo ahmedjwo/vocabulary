@@ -4,7 +4,7 @@
   var SWIPE_KEY = "vocab_swipe_dir_v1";
   var LAST_POS_KEY = "vocab_last_pos_v1";
   var GOAL_DISMISS_KEY = "vocab_goal_dismiss_v1";
-  var BANNER_CLOSED_KEY = "p_banner_closed_v12";
+  var BANNER_CLOSED_KEY = "p_banner_closed_v13";
   var SPEED_KEY = "vocab_global_speed_v10";
   var FILTER_KEY = "vocab_lesson_filter_v10";
 
@@ -62,7 +62,7 @@
   }
 
   /* ============================================================
-     1) إدارة سرعة النطق (تُسمى «سرعة النطق» فقط في كل مكان)
+     1) إدارة سرعة النطق (التسمية الموحّدة: «سرعة النطق» فقط)
      ============================================================ */
   function getSavedSpeed() {
     try {
@@ -137,7 +137,7 @@
   }
 
   /* ============================================================
-     2) منع رسالة «أوكي» المزعجة عند الضغط على زر vocabulary
+     2) منع رسالة «أوكي» المزعجة عند الضغط على الشعار
      ============================================================ */
   function installBrandOkSuppressor() {
     if (window.__pBrandGuardInstalled) return;
@@ -211,22 +211,54 @@
   }
 
   /* ============================================================
-     4) الشريط العلوي المرتّب (إظهار جميع الأزرار وتنسيقها بدون إخفاء)
+     4) الشريط العلوي المرتّب (إظهار كل الأزرار + إبراز زر السهم/الإحصائيات)
      ============================================================ */
+  function isHeaderStatsButton(btn) {
+    if (!btn) return false;
+    var txt = (btn.textContent || "").trim();
+    var meta = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.id || "") + " " + (btn.className || "")).trim();
+
+    /* استبعاد الأزرار الأخرى صراحة */
+    if (btn.querySelector("#themeIconSun, #themeIconMoon")) return false;
+    if (/^(en|ar|a|v|ع|عربي)$/i.test(txt)) return false;
+    if (/vocabulary|vocab|الحساب|account|profile|إعداد|setting|lang|لغة|ctrl\+k|بحث|search|theme|dark|light|ثيم|داكن|فاتح|ليلي|audio|sound|صوت|استماع|مركز|font|خط/i.test(txt + " " + meta)) {
+      return false;
+    }
+
+    if (/stats|progress|إحصائ|تقدم|analytics|chart|trend|نشاط|تقارير/i.test(meta + " " + txt)) {
+      return true;
+    }
+
+    /* كشف أيقونة السهم الصاعد (polyline) الخاصة ببطاقة الإحصائيات */
+    var svg = btn.querySelector("svg");
+    if (svg) {
+      if (svg.querySelector("polyline")) return true;
+      var p = svg.querySelector("path");
+      var d = p ? (p.getAttribute("d") || "") : "";
+      if (/m\s*22\s*7|m\s*2\s*17|l\s*13\.5\s*15\.5|m\s*3\s*17/i.test(d)) return true;
+    }
+    return false;
+  }
+
   function calmHeaderButtons() {
     var hdr = document.querySelector("header, .topbar, #appHeader");
     if (!hdr) return;
 
     Array.prototype.slice.call(hdr.querySelectorAll("button")).forEach(function (btn) {
-      /* إزالة أي إخفاء سابق كان يختفي فيه القمر/الشمس أو باقي الأزرار */
       btn.classList.remove("p-hdr-moved");
-      if (btn.classList.contains("is-active") || btn.getAttribute("aria-pressed") === "true") {
-        btn.classList.add("p-header-calm-active");
-      } else {
+      if (isHeaderStatsButton(btn)) {
+        btn.classList.add("p-hdr-stats-btn");
         btn.classList.remove("p-header-calm-active");
-      }
-      if (btn.style && btn.style.borderColor && /10b981|16,\s*185|green|emerald|34d399|047857/i.test(btn.style.borderColor)) {
-        btn.style.borderColor = "";
+      } else {
+        btn.classList.remove("p-hdr-stats-btn");
+        if (btn.classList.contains("is-active") || btn.getAttribute("aria-pressed") === "true") {
+          btn.classList.add("p-header-calm-active");
+        } else {
+          btn.classList.remove("p-header-calm-active");
+        }
+        if (btn.style && btn.style.borderColor && /10b981|16,\s*185|green|emerald|34d399|047857/i.test(btn.style.borderColor)) {
+          btn.style.borderColor = "";
+        }
       }
     });
   }
@@ -497,7 +529,7 @@
   function upgradeAudioButtons() {
     var scope = document.querySelectorAll("#homeView button, #levelView button, #lessonView button, #savedView button, #bookmarksView button, .word-card button, .flashcard button");
     scope.forEach(function (btn) {
-      if (btn.closest(".b2-overlay, .p-quiet-overlay, .p-audio-sheet-fix, #pHomeQuickTools, .p-more-menu, .p-lesson-clean-bar, .p-unified-filter, .p-speed-popover, header, nav.bottom-nav, #bottomNav")) return;
+      if (btn.closest(".b2-overlay, .p-quiet-overlay, .p-audio-panel-fix, .p-audio-overlay-fix, #pHomeQuickTools, .p-more-menu, .p-lesson-clean-bar, .p-unified-filter, .p-speed-popover, header, nav.bottom-nav, #bottomNav")) return;
 
       var txt = toEnDigits((btn.textContent || "").trim());
       var aria = (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.className || "") + " " + (btn.getAttribute("data-action") || "");
@@ -577,40 +609,100 @@
   }
 
   /* ============================================================
-     8) إصلاح مركز التحكم بالصوت على الجوال + قوائم تفتح للأعلى
+     8) إصلاح جذري لنافذة الصوت العائمة وتثبيت الرأس وزر الإغلاق (×)
      ============================================================ */
   function fixAudioControlSheet() {
-    var nodes = document.querySelectorAll(".modal, [role='dialog'], .sheet, .drawer, section, div");
+    var nodes = document.querySelectorAll(".modal, [role='dialog'], .sheet, .drawer, .modal-content, .overlay, div, section");
+    var foundPanel = null;
+    var foundOverlay = null;
+
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.tagName === "MAIN" || el.tagName === "BODY") continue;
+      if (el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.id === "pQuietOverlay" || el.tagName === "MAIN" || el.tagName === "BODY" || el.tagName === "HTML") continue;
+      if (el.closest("#homeView, #levelView, #lessonView, .b2-overlay, .p-quiet-overlay")) continue;
       if (!isVisible(el)) continue;
-      var txt = el.textContent || "";
-      if (txt.length > 3500 || txt.length < 30) continue;
-      if (txt.indexOf("مركز التحكم بالصوت والاستماع") === -1 && !(txt.indexOf("تكرار الكلمة") !== -1 && txt.indexOf("مؤقت الإغلاق") !== -1)) continue;
 
-      var cur = el, best = null;
-      while (cur && cur !== document.body) {
+      var txt = el.textContent || "";
+      if (txt.length < 40 || txt.length > 5000) continue;
+      var hasAudioHeading = txt.indexOf("مركز التحكم بالصوت") !== -1 || txt.indexOf("Audio Control") !== -1;
+      var hasAudioControls = txt.indexOf("سرعة النطق") !== -1 && (txt.indexOf("نبرة الصوت") !== -1 || txt.indexOf("مستوى الصوت") !== -1) && (txt.indexOf("تكرار الكلمة") !== -1 || txt.indexOf("نمط القراءة") !== -1);
+      if (!hasAudioHeading && !hasAudioControls) continue;
+
+      /* ابحث عن اللوحة (panel) والخلفية الثابتة (overlay) */
+      var cur = el;
+      var panelCand = null;
+      var overlayCand = null;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
         var cs = getComputedStyle(cur);
-        if (cs.overflowY === "auto" || cs.overflowY === "scroll" || cs.position === "fixed" || cur.classList.contains("modal-content") || cur.classList.contains("modal")) {
-          best = cur;
-          if (cs.position === "fixed" || cs.overflowY === "auto" || cs.overflowY === "scroll") break;
+        if (cs.position === "fixed") {
+          overlayCand = cur;
+          break;
         }
+        panelCand = cur;
         cur = cur.parentElement;
       }
-      if (best && !best.classList.contains("p-audio-sheet-fix")) best.classList.add("p-audio-sheet-fix");
-      if (!el.classList.contains("p-audio-sheet-fix")) el.classList.add("p-audio-sheet-fix");
-      break;
+
+      if (overlayCand) {
+        foundOverlay = overlayCand;
+        if (panelCand && panelCand !== overlayCand) {
+          foundPanel = panelCand;
+        } else if (overlayCand.children.length === 1 && overlayCand.firstElementChild.tagName === "DIV") {
+          foundPanel = overlayCand.firstElementChild;
+        } else {
+          foundPanel = overlayCand;
+        }
+        break;
+      }
+    }
+
+    if (!foundOverlay) return;
+
+    foundOverlay.classList.add("p-audio-overlay-fix");
+    if (foundPanel && foundPanel !== foundOverlay) {
+      foundPanel.classList.add("p-audio-panel-fix");
+    } else {
+      foundOverlay.classList.add("p-audio-panel-fix");
+    }
+
+    var targetPanel = foundPanel || foundOverlay;
+
+    /* تثبيت الرأس الذي يحتوي زر الإغلاق (×) حتى يظل ظاهراً عند التمرير */
+    if (!targetPanel.querySelector(".p-audio-head-sticky")) {
+      var headCand = targetPanel.querySelector(".modal-header, .sheet-header, .dialog-header, header");
+      if (!headCand) {
+        var kids = Array.prototype.slice.call(targetPanel.children);
+        for (var k = 0; k < Math.min(kids.length, 3); k++) {
+          var child = kids[k];
+          var closeBtn = child.querySelector("button[aria-label*='إغلاق'], button[aria-label*='Close'], button[aria-label*='close'], .close-btn, .modal-close, [data-close]");
+          if (!closeBtn) {
+            var btns = child.querySelectorAll("button");
+            for (var bi = 0; bi < btns.length; bi++) {
+              var bt = (btns[bi].textContent || "").trim();
+              if (/^[×✕✖xX]$|^إغلاق$|^close$/i.test(bt)) { closeBtn = btns[bi]; break; }
+            }
+          }
+          if (closeBtn) { headCand = child; break; }
+        }
+      }
+      if (headCand) {
+        headCand.classList.add("p-audio-head-sticky");
+      }
+    }
+
+    if (targetPanel.dataset.pAudioScrollReset !== "1") {
+      targetPanel.dataset.pAudioScrollReset = "1";
+      targetPanel.scrollTop = 0;
+      if (foundOverlay !== targetPanel) foundOverlay.scrollTop = 0;
     }
   }
 
   function shouldDropUp(wrapEl) {
     if (!wrapEl) return false;
     var r = wrapEl.getBoundingClientRect();
-    var inAudioSheet = Boolean(wrapEl.closest(".p-audio-sheet-fix"));
+    var inAudioSheet = Boolean(wrapEl.closest(".p-audio-panel-fix, .p-audio-overlay-fix"));
     var bottomNav = document.querySelector("nav.bottom-nav, #bottomNav, .bottom-nav, .audio-player-bar, .mini-player");
     var bottomReserve = bottomNav && isVisible(bottomNav) ? (bottomNav.getBoundingClientRect().height + 16) : 24;
-    if (inAudioSheet) bottomReserve = Math.max(bottomReserve, 180);
+    if (inAudioSheet) bottomReserve = Math.max(bottomReserve, 120);
     return (window.innerHeight - r.bottom - bottomReserve) < 230 && r.top > 180;
   }
 
@@ -902,7 +994,7 @@
   }
 
   /* ============================================================
-     10) تنظيم شريط الدرس بأمان (بدون إخفاء حاوية الكلمات أو الشاشة السوداء!)
+     10) تنظيم شريط الدرس + صف نقاط الفلترة + الوضع المضغوط المريح
      ============================================================ */
   function getSavedFilter() {
     try {
@@ -941,23 +1033,66 @@
     return null;
   }
 
+  function fixFilterRowWrap(lv) {
+    if (!lv) return;
+    var groups = lv.querySelectorAll("div, nav, section");
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i];
+      if (g.id === "pLessonCleanBar" || g.id === "pUnifiedFilter" || g.id === "b2LessonBar") continue;
+      if (g.querySelector(".word-card, .flashcard, #wordsList, #wordsGrid, input")) continue;
+      var btns = Array.prototype.slice.call(g.children).filter(function (c) { return c.tagName === "BUTTON"; });
+      if (btns.length < 4 || btns.length > 10) continue;
+      var txt = g.textContent || "";
+      if (/لم أدرسها|محفوظة|للمراجعة/.test(txt)) {
+        g.classList.add("p-filter-row-nowrap");
+      }
+    }
+  }
+
+  function syncCompactMode() {
+    var lv = document.getElementById("lessonView");
+    if (!lv || !isVisible(lv) || isCardViewActive(lv)) {
+      document.body.classList.remove("p-compact-mode");
+      return;
+    }
+    var listEl = lv.querySelector("#wordsList, #wordsGrid, .words-list, .word-list");
+    var hasCompactCls = Boolean(
+      lv.classList.contains("compact") ||
+      lv.classList.contains("is-compact") ||
+      lv.classList.contains("compact-view") ||
+      (listEl && (listEl.classList.contains("compact") || listEl.classList.contains("is-compact") || listEl.classList.contains("compact-view"))) ||
+      lv.querySelector(".word-card.compact, .word-card.is-compact")
+    );
+    var btnCompact = findLessonButtonByRegex(lv, /عرض مضغوط|عرض عادي|compact/i, true);
+    var btnPressed = Boolean(btnCompact && (btnCompact.classList.contains("is-active") || btnCompact.classList.contains("active") || btnCompact.getAttribute("aria-pressed") === "true" || /عرض عادي|normal view/i.test((btnCompact.textContent || "").trim())));
+    document.body.classList.toggle("p-compact-mode", hasCompactCls || btnPressed);
+  }
+
   function organizeLessonToolbar() {
     var lv = document.getElementById("lessonView");
-    if (!lv || !isVisible(lv)) return;
+    if (!lv || !isVisible(lv)) {
+      document.body.classList.remove("p-compact-mode");
+      return;
+    }
 
-    /* ضمان عدم بقاء أي حاوية دروس مخفية بالخطأ */
     lv.querySelectorAll(".p-moved-hidden").forEach(function (el) {
-      if (el.id !== "b2LessonBar") el.classList.remove("p-moved-hidden");
+      if (el.id !== "b2LessonBar" && !el.matches(".lesson-tabs, .lesson-filters, .filter-bar")) {
+        el.classList.remove("p-moved-hidden");
+      }
     });
 
     var rawBar = document.getElementById("b2LessonBar");
     if (rawBar && !rawBar.classList.contains("p-moved-hidden")) rawBar.classList.add("p-moved-hidden");
 
-    /* إخفاء شريط الفلاتر القديم فقط (بالمحددات الصريحة، بدون أي بحث عشوائي بالـ div) */
-    var oldTabs = lv.querySelectorAll(".lesson-tabs, .lesson-filters, .filter-bar");
-    oldTabs.forEach(function (el) {
-      if (el.id !== "pLessonCleanBar" && el.id !== "pUnifiedFilter") el.classList.add("p-moved-hidden");
+    /* إخفاء شريط الفلاتر القديم فقط بشرط ألا يحتوي على أي بطاقة كلمة */
+    lv.querySelectorAll(".lesson-tabs, .lesson-filters, .filter-bar").forEach(function (el) {
+      if (el.id === "pLessonCleanBar" || el.id === "pUnifiedFilter") return;
+      if (el.querySelector(".word-card, .flashcard, #wordsList, #wordsGrid, #lessonTitle")) return;
+      el.classList.add("p-moved-hidden");
     });
+
+    fixFilterRowWrap(lv);
+    syncCompactMode();
 
     var btnStartQuiz = findLessonButtonByRegex(lv, /ابدأ أسئلة|start quiz/i, true);
     var btnCardsTab = findLessonButtonByRegex(lv, /بطاقات سريعة|بطاقات|flashcard/i, true);
@@ -969,7 +1104,7 @@
     var btnQuiet = findLessonButtonByRegex(lv, /مراجعة صامتة|quiet review/i, true);
     var btnRoleplay = findLessonButtonByRegex(lv, /أدوار ولعب|role/i, true);
     var btnDictation = findLessonButtonByRegex(lv, /إملاء المعاني|املاء المعاني|إخفاء المعاني|dictat/i, true);
-    var btnCompact = findLessonButtonByRegex(lv, /عرض مضغوط|compact/i, true);
+    var btnCompact = findLessonButtonByRegex(lv, /عرض مضغوط|عرض عادي|compact/i, true);
     var btnListenAll = findLessonButtonByRegex(lv, /استماع الكل|استمع للكل|listen all/i, true);
     var btnExport = findLessonButtonByRegex(lv, /تصدير الدرس|Anki CSV|export/i, true);
     var btnPrint = findLessonButtonByRegex(lv, /طباعة|PDF/i, true);
@@ -1053,7 +1188,10 @@
     addSep();
     if (btnRoleplay) addMenuEntry(t("أدوار ولعب", "Roleplay"), function () { btnRoleplay.click(); });
     if (btnDictation) addMenuEntry(t("إخفاء / إملاء المعاني", "Hide / Dictate Meanings"), function () { btnDictation.click(); });
-    if (btnCompact) addMenuEntry(t("عرض مضغوط", "Compact View"), function () { btnCompact.click(); });
+    if (btnCompact) addMenuEntry(t("عرض مضغوط / عادي", "Compact / Normal View"), function () {
+      btnCompact.click();
+      safeSetTimeout(function () { runDomWrite(syncCompactMode); }, 80);
+    });
     if (btnNativeFocus) addMenuEntry(t("وضع التركيز", "Focus Mode"), function () { btnNativeFocus.click(); });
     if (btnExport) addMenuEntry(t("تصدير Anki CSV", "Export CSV"), function () { btnExport.click(); });
     if (btnPrint) addMenuEntry(t("طباعة / PDF", "Print / PDF"), function () { btnPrint.click(); });
@@ -1161,7 +1299,6 @@
      11) رسالة «المحتوى غير متاح» الحقيقية + زر «العودة للرئيسية» النظيف
      ============================================================ */
   function navigateToHomeReal() {
-    /* إزالة بطاقة الخطأ بهدوء ثم الرجوع عبر زر الرئيسية الأصلي إن كان متاحاً */
     document.querySelectorAll(".p-error-card").forEach(function (c) { c.remove(); });
     lastDataError = null;
 
@@ -1264,7 +1401,7 @@
   }
 
   /* ============================================================
-     12) تنظيف المعرّفات الخام (مثل a1_a1-l1_11_friend) في «أكثر الكلمات خطأً»
+     12) تنظيف المعرّفات الخام (مثل a1_a1-l1_11_friend)
      ============================================================ */
   var RAW_WORD_ID_RE = /\b[a-z][0-9]_[a-z0-9-]+_\d+_([a-zA-Z0-9-]+)\b/g;
 
