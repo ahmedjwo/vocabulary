@@ -14,7 +14,7 @@
   var STORE_COUNT = "vocab_quiz_count_v1";
   var STORE_REPEAT = "vocab_smart_repeat_v1";
   var STORE_WORD_STATS = "vocab_word_stats_v1";
-  var STORE_QUIET_CFG = "vocab_quiet_cfg_v12";
+  var STORE_QUIET_CFG = "vocab_quiet_cfg_v14";
   var STORE_SPEED = "vocab_global_speed_v10";
   var STORE_PLACEMENT_PREFIX = "vocab_placement_done_";
   var TWO_HOURS_MS = 2 * 60 * 60 * 1000;
@@ -249,6 +249,13 @@
     return s;
   }
 
+  function isSiteLightTheme() {
+    var attr = (document.documentElement.getAttribute("data-theme") || "").toLowerCase();
+    if (attr === "light") return true;
+    if (attr === "dark") return false;
+    return Boolean(document.body && document.body.classList.contains("light"));
+  }
+
   function getGlobalSpeed() {
     try {
       if (window.VocabUI && typeof window.VocabUI.getSpeed === "function") {
@@ -349,6 +356,14 @@
     try { localStorage.setItem(STORE_WORD_STATS, JSON.stringify(obj)); } catch (e) {}
   }
 
+  function notifyTrendUi() {
+    try {
+      if (window.VocabUI && typeof window.VocabUI.refreshStatsTrend === "function") {
+        window.VocabUI.refreshStatsTrend();
+      }
+    } catch (e) {}
+  }
+
   function recordWordStat(wid, isOk) {
     if (!wid) return;
     var map = loadWordStats();
@@ -365,6 +380,7 @@
     rec.at = Date.now();
     map[wid] = rec;
     saveWordStats(map);
+    notifyTrendUi();
   }
 
   function getWordStat(w) {
@@ -470,8 +486,7 @@
   }
 
   function loadQuietCfg() {
-    var isSiteLight = document.documentElement.getAttribute("data-theme") !== "dark" && !document.body.classList.contains("dark");
-    var out = { source: "hard", count: 10, repeats: 2, includeAr: true, speed: getGlobalSpeed(), lightMode: isSiteLight };
+    var out = { source: "hard", count: 10, repeats: 2, includeAr: true, speed: getGlobalSpeed(), lightMode: isSiteLightTheme() };
     try {
       var raw = localStorage.getItem(STORE_QUIET_CFG);
       if (raw) {
@@ -1035,6 +1050,7 @@
       if (!document.querySelector(".b2-overlay") && !document.querySelector(".p-quiet-overlay")) document.body.classList.remove("b2-modal-open");
       if (window.VocabUI && window.VocabUI.refreshLessonBar) window.VocabUI.refreshLessonBar();
       else if (window.VocabUI && window.VocabUI.setFocusMode) window.VocabUI.setFocusMode(false);
+      notifyTrendUi();
     }
     function onEsc(ev) {
       if (ev.key === "Escape") {
@@ -1108,10 +1124,10 @@
   }
 
   /* ============================================================
-     محرّك التحدث v13:
+     محرّك التحدث v14:
      - التشغيل الأساسي عبر AudioContext + AudioBufferSourceNode من عينات PCM الخام
-     - تشغيل فوري من أول ضغطة على أندرويد (مع تعزيز بسيط إذا كان الصوت منخفضاً)
-     - «اسمع الكلمة وقارن بنفسك» يفتح السياق الصوتي فوراً ثم يشغّل المرجع -> تسجيلك وراء بعض
+     - فتح/إنعاش AudioContext عند إيقاف التسجيل وعند الضغط على تشغيل أو مقارنة
+     - «اسمع الكلمة وقارن بنفسك» يشغّل المرجع -> تسجيلك وراء بعض بسلاسة
      ============================================================ */
   function renderSpeakingQuestion(ctx) {
     cleanupSpeaking(false);
@@ -1356,9 +1372,7 @@
         try {
           var buf = pCtx.createBuffer(1, pcm.length, sr);
           var ch = buf.getChannelData(0);
-          for (var i = 0; i < pcm.length; i++) {
-            ch[i] = pcm[i];
-          }
+          for (var i = 0; i < pcm.length; i++) ch[i] = pcm[i];
           playAudioBufferOnCtx(pCtx, buf, gainVal, onDone);
         } catch (eBuf) {
           playViaHtmlAudio(onDone);
@@ -1377,13 +1391,11 @@
       stopPlaybackOnly();
       try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
 
-      /* المسار 1 (الأكثر موثوقية على أندرويد): تشغيل عينات PCM مباشرة عبر AudioContext */
       if (activeRecordedPcm && activeRecordedPcm.length > 0) {
         playPcmBuffer(onDone);
         return;
       }
 
-      /* المسار 2: فك تشفير Blob عبر decodeAudioData */
       var pCtx = ensurePlayCtx();
       if (pCtx && activeRecordedBlob && typeof activeRecordedBlob.arrayBuffer === "function") {
         activeRecordedBlob.arrayBuffer().then(function (arrBuf) {
@@ -1401,7 +1413,6 @@
         return;
       }
 
-      /* المسار 3: احتياطي عبر عنصر Audio */
       playViaHtmlAudio(onDone);
     }
 
@@ -1414,7 +1425,6 @@
       playUserRecording(null);
     });
 
-    /* زر «اسمع الكلمة وقارن بنفسك»: يفتح AudioContext فوراً ثم يشغّل المرجع يليه تسجيلك وراء بعض */
     compareListenBtn.addEventListener("click", function () {
       revealBox.hidden = false;
       selfRow.hidden = false;
@@ -1446,6 +1456,7 @@
     });
 
     function finishLocalRecording() {
+      ensurePlayCtx();
       if (activeAutoStop) { clearTimeout(activeAutoStop); activeAutoStop = null; }
       var elapsedSec = Math.max(0, (Date.now() - recStartMs) / 1000);
       var hadMr = Boolean(activeRecorder && activeRecorder.state !== "inactive");
@@ -2168,6 +2179,7 @@
       btns.appendChild(openBtn);
     }
     box.appendChild(btns); modal.body.appendChild(box);
+    notifyTrendUi();
   }
 
   function getAccountKey() {
@@ -2410,7 +2422,7 @@
   })();
 
   function init() {
-    preloadManifest(); attachMp3Slot(); mountLevelHeader(); mountLessonToolbar(); mountSettingsBtn(); cleanRawIdsInDom();
+    preloadManifest(); attachMp3Slot(); mountLevelHeader(); mountLessonToolbar(); mountSettingsBtn(); cleanRawIdsInDom(); notifyTrendUi();
     var cleanTimer = null;
     var mo = new MutationObserver(function () {
       if (!document.getElementById("b2LevelBar") && document.getElementById("levelView")) mountLevelHeader();

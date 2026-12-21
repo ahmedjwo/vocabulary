@@ -6,8 +6,8 @@
   const SESSION_DURATION_MS = 60 * 60 * 1000;
   const SESSION_WARN_MS = 5 * 60 * 1000;
   const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
-  const DEFAULT_COLORS_DARK = { primary: "#FFFFFF", secondary: "#10B981" };
-  const DEFAULT_COLORS_LIGHT = { primary: "#111318", secondary: "#10B981" };
+  const DEFAULT_COLORS_DARK = { primary: "#FFFFFF", secondary: "#3B82F6" };
+  const DEFAULT_COLORS_LIGHT = { primary: "#111318", secondary: "#3B82F6" };
 
   const COLOR_PRESETS = [
     { name: "Emerald", primary: "#FFFFFF", secondary: "#10B981" },
@@ -366,7 +366,7 @@
       perf: "balanced",
       fontSize: "md",
       dailyGoal: 20,
-      colors: { primary: "#FFFFFF", secondary: "#10B981" },
+      colors: { primary: "#FFFFFF", secondary: "#3B82F6" },
       colorsCustom: false,
       profile: { displayName: "Learner", avatarLetter: "U" },
       audio: {
@@ -2526,7 +2526,7 @@
     const ctx = canvas.getContext("2d");
     const W = canvas.width;
     const H = canvas.height;
-    const accent = normalizeHex(state.colors.secondary) || "#10B981";
+    const accent = normalizeHex(state.colors.secondary) || "#3B82F6";
     const lp = getCurrentLevelProgress();
     const learned = getTotalLearnedWords();
     const streak = getActiveStreak();

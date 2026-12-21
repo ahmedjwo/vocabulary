@@ -476,7 +476,7 @@
         var maxBarH = 78;
         var h = item.value > 0 ? Math.max(8, Math.round((item.value / maxVal) * maxBarH)) : 4;
         var y = 96 - h;
-        var fill = item.value > 0 ? "#10b981" : "var(--border-strong)";
+        var fill = item.value > 0 ? "var(--secondary, #3b82f6)" : "var(--border-strong)";
         chartSvg.appendChild(svgEl("rect", { x: String(x), y: String(y), width: String(barW), height: String(h), rx: "6", fill: fill }));
         var valTxt = svgEl("text", { x: String(x + barW / 2), y: String(y - 6), "text-anchor": "middle", class: "b1-svg-val" });
         valTxt.textContent = String(item.value);

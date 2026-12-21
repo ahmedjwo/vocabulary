@@ -4,9 +4,10 @@
   var SWIPE_KEY = "vocab_swipe_dir_v1";
   var LAST_POS_KEY = "vocab_last_pos_v1";
   var GOAL_DISMISS_KEY = "vocab_goal_dismiss_v1";
-  var BANNER_CLOSED_KEY = "p_banner_closed_v13";
+  var BANNER_CLOSED_KEY = "p_banner_closed_v14";
   var SPEED_KEY = "vocab_global_speed_v10";
   var FILTER_KEY = "vocab_lesson_filter_v10";
+  var COLORS_KEY = "vocab_custom_3colors_v14";
 
   var isMutating = false;
   var lastDataError = null;
@@ -20,6 +21,7 @@
   var suppressNextClick = false;
   var lessonMoreOpen = false;
   var lastFilterSig = "";
+  var nativeColorSynced = false;
 
   function isEn() {
     var l = (document.documentElement.getAttribute("lang") || "").toLowerCase();
@@ -28,6 +30,13 @@
 
   function t(ar, en) {
     return isEn() ? en : ar;
+  }
+
+  function isLightMode() {
+    var attr = (document.documentElement.getAttribute("data-theme") || "").toLowerCase();
+    if (attr === "light") return true;
+    if (attr === "dark") return false;
+    return document.body && document.body.classList.contains("light");
   }
 
   function todayKey() {
@@ -62,7 +71,190 @@
   }
 
   /* ============================================================
-     1) إدارة سرعة النطق (التسمية الموحّدة: «سرعة النطق» فقط)
+     1) نظام الألوان الثلاثي (خلفية + بطاقات/ظلال + لون تمييز متزامن مع --secondary)
+     ============================================================ */
+  function normHex(h) {
+    var s = String(h || "").trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      return ("#" + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+    }
+    return "";
+  }
+
+  function hexToRgb(h) {
+    var c = normHex(h);
+    if (!c) return null;
+    return {
+      r: parseInt(c.slice(1, 3), 16),
+      g: parseInt(c.slice(3, 5), 16),
+      b: parseInt(c.slice(5, 7), 16)
+    };
+  }
+
+  function rgbStrToHex(val) {
+    var m = String(val || "").match(/(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (!m) return "";
+    function hx(n) {
+      var s = Math.max(0, Math.min(255, parseInt(n, 10) || 0)).toString(16);
+      return s.length < 2 ? "0" + s : s;
+    }
+    return "#" + hx(m[1]) + hx(m[2]) + hx(m[3]);
+  }
+
+  function shiftRgb(rgb, targetVal, factor) {
+    function ch(a) { return Math.max(0, Math.min(255, Math.round(a + (targetVal - a) * factor))); }
+    function hx(n) { var s = n.toString(16); return s.length < 2 ? "0" + s : s; }
+    return "#" + hx(ch(rgb.r)) + hx(ch(rgb.g)) + hx(ch(rgb.b));
+  }
+
+  function contrastFg(hex) {
+    var rgb = hexToRgb(hex);
+    if (!rgb) return "#ffffff";
+    var lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+    return lum > 0.60 ? "#111318" : "#ffffff";
+  }
+
+  function loadColorPrefs() {
+    try {
+      var raw = localStorage.getItem(COLORS_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === "object") ? parsed : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveColorPrefs(obj) {
+    try { localStorage.setItem(COLORS_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function modeKey() {
+    return isLightMode() ? "light" : "dark";
+  }
+
+  function currentCssColor(varName, fallback) {
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      var v = (cs.getPropertyValue(varName) || "").trim();
+      var h = normHex(v);
+      if (h) return h;
+      var rh = rgbStrToHex(v);
+      if (rh) return rh;
+    } catch (e) {}
+    return fallback;
+  }
+
+  function applyCustomThreeColors() {
+    var rootStyle = document.documentElement.style;
+    var all = loadColorPrefs();
+    var mk = modeKey();
+    var cfg = (all && all[mk]) || {};
+
+    var managed = ["--bg", "--surface", "--surface-2", "--surface-3", "--border", "--border-strong"];
+
+    if (cfg.bg && normHex(cfg.bg)) {
+      rootStyle.setProperty("--bg", normHex(cfg.bg));
+    } else {
+      rootStyle.removeProperty("--bg");
+    }
+
+    if (cfg.surface && normHex(cfg.surface)) {
+      var sRgb = hexToRgb(cfg.surface);
+      var stepTarget = mk === "light" ? 0 : 255;
+      rootStyle.setProperty("--surface", normHex(cfg.surface));
+      rootStyle.setProperty("--surface-2", shiftRgb(sRgb, stepTarget, mk === "light" ? 0.05 : 0.06));
+      rootStyle.setProperty("--surface-3", shiftRgb(sRgb, stepTarget, mk === "light" ? 0.10 : 0.11));
+      rootStyle.setProperty("--border", shiftRgb(sRgb, stepTarget, mk === "light" ? 0.16 : 0.18));
+      rootStyle.setProperty("--border-strong", shiftRgb(sRgb, stepTarget, mk === "light" ? 0.27 : 0.28));
+    } else {
+      managed.slice(1).forEach(function (prop) { rootStyle.removeProperty(prop); });
+    }
+
+    if (cfg.accent && normHex(cfg.accent)) {
+      var aHex = normHex(cfg.accent);
+      var aRgb = hexToRgb(aHex);
+      rootStyle.setProperty("--secondary", aHex);
+      if (aRgb) rootStyle.setProperty("--secondary-rgb", aRgb.r + ", " + aRgb.g + ", " + aRgb.b);
+      rootStyle.setProperty("--secondary-fg", contrastFg(aHex));
+    }
+
+    syncColorInputsUi();
+  }
+
+  function setCustomThreeColor(slot, hex) {
+    var clean = normHex(hex);
+    if (!clean) return;
+    var all = loadColorPrefs();
+    var mk = modeKey();
+    if (!all[mk]) all[mk] = {};
+    all[mk][slot] = clean;
+    saveColorPrefs(all);
+    applyCustomThreeColors();
+
+    if (slot === "accent") {
+      var natPick = document.getElementById("secondaryPicker");
+      var natHex = document.getElementById("secondaryHexInput");
+      if (natPick) natPick.value = clean;
+      if (natHex) natHex.value = clean.toUpperCase();
+    }
+  }
+
+  function resetCustomThreeColors() {
+    var all = loadColorPrefs();
+    delete all[modeKey()];
+    saveColorPrefs(all);
+    var rootStyle = document.documentElement.style;
+    ["--bg", "--surface", "--surface-2", "--surface-3", "--border", "--border-strong", "--secondary", "--secondary-rgb", "--secondary-fg"].forEach(function (prop) {
+      rootStyle.removeProperty(prop);
+    });
+    applyCustomThreeColors();
+    showBackToast(t("تمت إعادة الألوان الافتراضية", "Default colors restored"));
+  }
+
+  function syncColorInputsUi() {
+    var bgInp = document.getElementById("pColorBgInput");
+    var sfInp = document.getElementById("pColorSurfaceInput");
+    var acInp = document.getElementById("pColorAccentInput");
+    if (!bgInp && !sfInp && !acInp) return;
+
+    var mk = modeKey();
+    var cfg = (loadColorPrefs()[mk]) || {};
+    var defBg = mk === "light" ? "#f6f7f9" : "#000000";
+    var defSf = mk === "light" ? "#ffffff" : "#0b0b0d";
+    var defAc = currentCssColor("--secondary", "#3b82f6");
+
+    if (bgInp) bgInp.value = normHex(cfg.bg) || currentCssColor("--bg", defBg);
+    if (sfInp) sfInp.value = normHex(cfg.surface) || currentCssColor("--surface", defSf);
+    if (acInp) acInp.value = normHex(cfg.accent) || defAc;
+  }
+
+  function hookNativeColorPickers() {
+    if (nativeColorSynced) return;
+    var natPick = document.getElementById("secondaryPicker");
+    var natHex = document.getElementById("secondaryHexInput");
+    if (!natPick && !natHex) return;
+    nativeColorSynced = true;
+
+    function onNativeAccentChange(rawVal) {
+      var clean = normHex(rawVal);
+      if (!clean) return;
+      var all = loadColorPrefs();
+      var mk = modeKey();
+      if (!all[mk]) all[mk] = {};
+      all[mk].accent = clean;
+      saveColorPrefs(all);
+      var aRgb = hexToRgb(clean);
+      document.documentElement.style.setProperty("--secondary", clean);
+      if (aRgb) document.documentElement.style.setProperty("--secondary-rgb", aRgb.r + ", " + aRgb.g + ", " + aRgb.b);
+      document.documentElement.style.setProperty("--secondary-fg", contrastFg(clean));
+      syncColorInputsUi();
+    }
+
+    if (natPick) natPick.addEventListener("input", function () { onNativeAccentChange(natPick.value); });
+    if (natHex) natHex.addEventListener("change", function () { onNativeAccentChange(natHex.value); });
+  }
+
+  /* ============================================================
+     2) إدارة سرعة النطق («سرعة النطق» فقط)
      ============================================================ */
   function getSavedSpeed() {
     try {
@@ -137,7 +329,7 @@
   }
 
   /* ============================================================
-     2) منع رسالة «أوكي» المزعجة عند الضغط على الشعار
+     3) منع رسالة «أوكي» المزعجة عند الضغط على الشعار
      ============================================================ */
   function installBrandOkSuppressor() {
     if (window.__pBrandGuardInstalled) return;
@@ -178,7 +370,7 @@
   }
 
   /* ============================================================
-     3) مراقبة طلبات البيانات للتمييز بين انقطاع النت و 404
+     4) مراقبة طلبات البيانات للتمييز بين انقطاع النت و 404
      ============================================================ */
   function installFetchMonitor() {
     if (window.__pFetchWrapped || typeof window.fetch !== "function") return;
@@ -211,25 +403,67 @@
   }
 
   /* ============================================================
-     4) الشريط العلوي المرتّب (إظهار كل الأزرار + إبراز زر السهم/الإحصائيات)
+     5) الشريط العلوي + سهم الإحصائيات (أخضر صاعد / أحمر نازل / محايد بدون محاولات)
      ============================================================ */
+  function detectStatsTrend() {
+    var okSum = 0;
+    var badSum = 0;
+    var recent = [];
+
+    try {
+      var local = JSON.parse(localStorage.getItem("vocab_word_stats_v1") || "{}");
+      if (local && typeof local === "object") {
+        Object.keys(local).forEach(function (k) {
+          var rec = local[k];
+          if (!rec || typeof rec !== "object") return;
+          var ok = Math.max(0, Number(rec.ok) || 0);
+          var bad = Math.max(0, Number(rec.bad) || 0);
+          okSum += ok;
+          badSum += bad;
+          if (ok + bad > 0) recent.push({ at: Number(rec.at) || 0, lastOk: Boolean(rec.lastOk), ok: ok, bad: bad });
+        });
+      }
+    } catch (e) {}
+
+    if (okSum === 0 && badSum === 0) {
+      try {
+        var st = (window.VocabB2 && window.VocabB2.getState) ? window.VocabB2.getState() : null;
+        if (st && st.mistakes && typeof st.mistakes === "object") {
+          Object.keys(st.mistakes).forEach(function (k) { badSum += Math.max(0, Number(st.mistakes[k]) || 0); });
+        }
+      } catch (e2) {}
+    }
+
+    if (okSum + badSum === 0) return "neutral";
+
+    recent.sort(function (a, b) { return b.at - a.at; });
+    if (recent.length >= 2) {
+      var slice = recent.slice(0, 6);
+      var rOk = 0, rBad = 0;
+      slice.forEach(function (x) { if (x.lastOk) rOk += 1; else rBad += 1; });
+      if (rOk > rBad) return "up";
+      if (rBad > rOk) return "down";
+    }
+
+    if (okSum > badSum) return "up";
+    if (badSum > okSum) return "down";
+    return "neutral";
+  }
+
   function isHeaderStatsButton(btn) {
     if (!btn) return false;
     var txt = (btn.textContent || "").trim();
     var meta = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.id || "") + " " + (btn.className || "")).trim();
 
-    /* استبعاد الأزرار الأخرى صراحة */
     if (btn.querySelector("#themeIconSun, #themeIconMoon")) return false;
     if (/^(en|ar|a|v|ع|عربي)$/i.test(txt)) return false;
     if (/vocabulary|vocab|الحساب|account|profile|إعداد|setting|lang|لغة|ctrl\+k|بحث|search|theme|dark|light|ثيم|داكن|فاتح|ليلي|audio|sound|صوت|استماع|مركز|font|خط/i.test(txt + " " + meta)) {
       return false;
     }
-
     if (/stats|progress|إحصائ|تقدم|analytics|chart|trend|نشاط|تقارير/i.test(meta + " " + txt)) {
       return true;
     }
 
-    /* كشف أيقونة السهم الصاعد (polyline) الخاصة ببطاقة الإحصائيات */
     var svg = btn.querySelector("svg");
     if (svg) {
       if (svg.querySelector("polyline")) return true;
@@ -243,14 +477,17 @@
   function calmHeaderButtons() {
     var hdr = document.querySelector("header, .topbar, #appHeader");
     if (!hdr) return;
+    var trend = detectStatsTrend();
 
     Array.prototype.slice.call(hdr.querySelectorAll("button")).forEach(function (btn) {
       btn.classList.remove("p-hdr-moved");
       if (isHeaderStatsButton(btn)) {
         btn.classList.add("p-hdr-stats-btn");
+        btn.classList.toggle("is-trend-up", trend === "up");
+        btn.classList.toggle("is-trend-down", trend === "down");
         btn.classList.remove("p-header-calm-active");
       } else {
-        btn.classList.remove("p-hdr-stats-btn");
+        btn.classList.remove("p-hdr-stats-btn", "is-trend-up", "is-trend-down");
         if (btn.classList.contains("is-active") || btn.getAttribute("aria-pressed") === "true") {
           btn.classList.add("p-header-calm-active");
         } else {
@@ -264,7 +501,7 @@
   }
 
   /* ============================================================
-     5) إشعار التراجع السريع وإشعارات النظام
+     6) إشعار التراجع السريع وإشعارات النظام
      ============================================================ */
   function showUndoToast(message, onUndo, durationMs) {
     var el = document.getElementById("pUndoToast");
@@ -377,7 +614,7 @@
       safeSetTimeout(function () {
         var now = snapshotVocabStorage();
         var changed = diffStorageKeys(snapCopy, now).filter(function (k) {
-          return k !== LAST_POS_KEY && k !== GOAL_DISMISS_KEY && k !== SPEED_KEY && k !== FILTER_KEY;
+          return k !== LAST_POS_KEY && k !== GOAL_DISMISS_KEY && k !== SPEED_KEY && k !== FILTER_KEY && k !== COLORS_KEY;
         });
         if (changed.length > 0) {
           showUndoToast(
@@ -396,11 +633,10 @@
   }
 
   /* ============================================================
-     6) أيقونة الشمس / القمر + شريط انقطاع الإنترنت
+     7) أيقونة الشمس / القمر + شريط انقطاع الإنترنت
      ============================================================ */
   function syncThemeIcons() {
-    var theme = document.documentElement.getAttribute("data-theme") || "";
-    var isDark = theme === "dark" || document.body.classList.contains("dark");
+    var isDark = !isLightMode();
     var sun = document.getElementById("themeIconSun");
     var moon = document.getElementById("themeIconMoon");
     if (sun) { if (isDark) sun.removeAttribute("hidden"); else sun.setAttribute("hidden", "hidden"); }
@@ -420,7 +656,7 @@
   }
 
   /* ============================================================
-     7) نقاط التقييم الدائرية + زر الصوت الذكي (وميض أخضر + سرعة النطق)
+     8) نقاط التقييم الدائرية + زر الصوت الذكي (يتبع اللون الثالث المختار)
      ============================================================ */
   function fixRatingDots() {
     var containers = document.querySelectorAll(".word-card, .flashcard, .word-item, .word-row, .flashcard-actions, .word-actions");
@@ -529,7 +765,7 @@
   function upgradeAudioButtons() {
     var scope = document.querySelectorAll("#homeView button, #levelView button, #lessonView button, #savedView button, #bookmarksView button, .word-card button, .flashcard button");
     scope.forEach(function (btn) {
-      if (btn.closest(".b2-overlay, .p-quiet-overlay, .p-audio-panel-fix, .p-audio-overlay-fix, #pHomeQuickTools, .p-more-menu, .p-lesson-clean-bar, .p-unified-filter, .p-speed-popover, header, nav.bottom-nav, #bottomNav")) return;
+      if (btn.closest(".b2-overlay, .p-quiet-overlay, #audioModal, .p-audio-panel-fix, .p-audio-overlay-fix, #pHomeQuickTools, .p-more-menu, .p-lesson-clean-bar, .p-unified-filter, .p-speed-popover, header, nav.bottom-nav, #bottomNav")) return;
 
       var txt = toEnDigits((btn.textContent || "").trim());
       var aria = (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.className || "") + " " + (btn.getAttribute("data-action") || "");
@@ -609,97 +845,60 @@
   }
 
   /* ============================================================
-     8) إصلاح جذري لنافذة الصوت العائمة وتثبيت الرأس وزر الإغلاق (×)
+     9) إصلاح #audioModal وزر #closeAudioModalBtn بدون كسر [hidden] أبداً
      ============================================================ */
   function fixAudioControlSheet() {
-    var nodes = document.querySelectorAll(".modal, [role='dialog'], .sheet, .drawer, .modal-content, .overlay, div, section");
-    var foundPanel = null;
-    var foundOverlay = null;
+    var am = document.getElementById("audioModal");
+    if (!am) return;
 
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.id === "pQuietOverlay" || el.tagName === "MAIN" || el.tagName === "BODY" || el.tagName === "HTML") continue;
-      if (el.closest("#homeView, #levelView, #lessonView, .b2-overlay, .p-quiet-overlay")) continue;
-      if (!isVisible(el)) continue;
-
-      var txt = el.textContent || "";
-      if (txt.length < 40 || txt.length > 5000) continue;
-      var hasAudioHeading = txt.indexOf("مركز التحكم بالصوت") !== -1 || txt.indexOf("Audio Control") !== -1;
-      var hasAudioControls = txt.indexOf("سرعة النطق") !== -1 && (txt.indexOf("نبرة الصوت") !== -1 || txt.indexOf("مستوى الصوت") !== -1) && (txt.indexOf("تكرار الكلمة") !== -1 || txt.indexOf("نمط القراءة") !== -1);
-      if (!hasAudioHeading && !hasAudioControls) continue;
-
-      /* ابحث عن اللوحة (panel) والخلفية الثابتة (overlay) */
-      var cur = el;
-      var panelCand = null;
-      var overlayCand = null;
-      while (cur && cur !== document.body && cur !== document.documentElement) {
-        var cs = getComputedStyle(cur);
-        if (cs.position === "fixed") {
-          overlayCand = cur;
-          break;
+    am.classList.add("p-audio-overlay-fix");
+    var panel = am.querySelector(".modal, .modal-card, .modal-content, .sheet") || am.firstElementChild;
+    if (panel) {
+      panel.classList.add("p-audio-panel-fix");
+      var closeBtn = document.getElementById("closeAudioModalBtn");
+      var headCand = panel.querySelector(".modal-header, .sheet-header, header");
+      if (!headCand && closeBtn) {
+        var cur = closeBtn.parentElement;
+        while (cur && cur !== panel && cur.parentElement !== panel) {
+          cur = cur.parentElement;
         }
-        panelCand = cur;
-        cur = cur.parentElement;
+        if (cur && cur !== panel) headCand = cur;
+      }
+      if (headCand) headCand.classList.add("p-audio-head-sticky");
+
+      if (closeBtn && closeBtn.dataset.pCloseBound !== "1") {
+        closeBtn.dataset.pCloseBound = "1";
+        closeBtn.addEventListener("click", function () {
+          document.querySelectorAll(".p-dd-menu").forEach(function (m) { m.hidden = true; });
+          document.querySelectorAll(".p-dd-wrap").forEach(function (w) { w.classList.remove("is-open"); });
+          am.hidden = true;
+        });
       }
 
-      if (overlayCand) {
-        foundOverlay = overlayCand;
-        if (panelCand && panelCand !== overlayCand) {
-          foundPanel = panelCand;
-        } else if (overlayCand.children.length === 1 && overlayCand.firstElementChild.tagName === "DIV") {
-          foundPanel = overlayCand.firstElementChild;
-        } else {
-          foundPanel = overlayCand;
-        }
-        break;
-      }
-    }
-
-    if (!foundOverlay) return;
-
-    foundOverlay.classList.add("p-audio-overlay-fix");
-    if (foundPanel && foundPanel !== foundOverlay) {
-      foundPanel.classList.add("p-audio-panel-fix");
-    } else {
-      foundOverlay.classList.add("p-audio-panel-fix");
-    }
-
-    var targetPanel = foundPanel || foundOverlay;
-
-    /* تثبيت الرأس الذي يحتوي زر الإغلاق (×) حتى يظل ظاهراً عند التمرير */
-    if (!targetPanel.querySelector(".p-audio-head-sticky")) {
-      var headCand = targetPanel.querySelector(".modal-header, .sheet-header, .dialog-header, header");
-      if (!headCand) {
-        var kids = Array.prototype.slice.call(targetPanel.children);
-        for (var k = 0; k < Math.min(kids.length, 3); k++) {
-          var child = kids[k];
-          var closeBtn = child.querySelector("button[aria-label*='إغلاق'], button[aria-label*='Close'], button[aria-label*='close'], .close-btn, .modal-close, [data-close]");
-          if (!closeBtn) {
-            var btns = child.querySelectorAll("button");
-            for (var bi = 0; bi < btns.length; bi++) {
-              var bt = (btns[bi].textContent || "").trim();
-              if (/^[×✕✖xX]$|^إغلاق$|^close$/i.test(bt)) { closeBtn = btns[bi]; break; }
-            }
+      if (am.dataset.pBackdropBound !== "1") {
+        am.dataset.pBackdropBound = "1";
+        am.addEventListener("click", function (ev) {
+          if (ev.target === am) {
+            document.querySelectorAll(".p-dd-menu").forEach(function (m) { m.hidden = true; });
+            am.hidden = true;
           }
-          if (closeBtn) { headCand = child; break; }
-        }
+        });
       }
-      if (headCand) {
-        headCand.classList.add("p-audio-head-sticky");
-      }
-    }
 
-    if (targetPanel.dataset.pAudioScrollReset !== "1") {
-      targetPanel.dataset.pAudioScrollReset = "1";
-      targetPanel.scrollTop = 0;
-      if (foundOverlay !== targetPanel) foundOverlay.scrollTop = 0;
+      if (am.hidden) {
+        am.dataset.pWasHidden = "1";
+      } else if (am.dataset.pWasHidden !== "0") {
+        am.dataset.pWasHidden = "0";
+        panel.scrollTop = 0;
+        am.scrollTop = 0;
+      }
     }
   }
 
   function shouldDropUp(wrapEl) {
     if (!wrapEl) return false;
     var r = wrapEl.getBoundingClientRect();
-    var inAudioSheet = Boolean(wrapEl.closest(".p-audio-panel-fix, .p-audio-overlay-fix"));
+    var inAudioSheet = Boolean(wrapEl.closest("#audioModal, .p-audio-panel-fix"));
     var bottomNav = document.querySelector("nav.bottom-nav, #bottomNav, .bottom-nav, .audio-player-bar, .mini-player");
     var bottomReserve = bottomNav && isVisible(bottomNav) ? (bottomNav.getBoundingClientRect().height + 16) : 24;
     if (inAudioSheet) bottomReserve = Math.max(bottomReserve, 120);
@@ -764,7 +963,7 @@
   }
 
   /* ============================================================
-     9) الصفحة الرئيسية + مدخل صالة المراجعة الصامتة
+     10) الصفحة الرئيسية + مدخل صالة المراجعة الصامتة
      ============================================================ */
   function findHomeRoot() {
     return document.getElementById("homeView") || document.querySelector("main");
@@ -854,7 +1053,7 @@
   function hideLegacyQuizBar() {
     var keys = ["اختبار سريع", "عربي - إنجليزي", "استماع فقط", "إكمال الفراغ", "المطابقة (30ث)", "إملاء صوتي", "تحدي السرعة (5ث)"];
     Array.prototype.slice.call(document.querySelectorAll("div, section, nav, .quick-quiz-bar, .filter-bar")).forEach(function (el) {
-      if (el.id === "levelsGrid" || el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.id === "pHeroPair" || el.id === "pHomeQuickTools") return;
+      if (el.id === "levelsGrid" || el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.id === "pHeroPair" || el.id === "pHomeQuickTools" || el.id === "audioModal") return;
       if (el.tagName === "MAIN" || el.tagName === "BODY") return;
       if (el.querySelector("#levelsGrid") || el.querySelector("#lessonsGrid") || hasSearchInput(el)) return;
       var txt = (el.textContent || "").trim();
@@ -994,7 +1193,7 @@
   }
 
   /* ============================================================
-     10) تنظيم شريط الدرس + صف نقاط الفلترة + الوضع المضغوط المريح
+     11) شريط الدرس + صف الفلاتر + الوضع المضغوط الموحّد بالأعمدة (.p-cg-ready)
      ============================================================ */
   function getSavedFilter() {
     try {
@@ -1043,10 +1242,121 @@
       var btns = Array.prototype.slice.call(g.children).filter(function (c) { return c.tagName === "BUTTON"; });
       if (btns.length < 4 || btns.length > 10) continue;
       var txt = g.textContent || "";
-      if (/لم أدرسها|محفوظة|للمراجعة/.test(txt)) {
+      if (/لم أدرسها|محفوظة|للمراجعة/.test(txt) || g.querySelector(".filter-pill")) {
         g.classList.add("p-filter-row-nowrap");
       }
     }
+  }
+
+  function markAncestorsUnwrap(card, target) {
+    if (!target || target === card) return;
+    var cur = target.parentElement;
+    while (cur && cur !== card) {
+      cur.classList.add("p-cg-unwrap");
+      cur = cur.parentElement;
+    }
+  }
+
+  function prepareCompactGridCards(lv) {
+    if (!lv) return;
+    var cards = lv.querySelectorAll(".word-card");
+    cards.forEach(function (card) {
+      if (card.dataset.pCgPrepared === "1") return;
+
+      var wordEl = card.querySelector(".word-en");
+      var arEl = card.querySelector(".word-ar");
+      var posEl = card.querySelector("[class*='pos-tag'], [class*='pos-badge'], .pos, .word-pos");
+      var audioBtn = card.querySelector(".p-audio-smart-btn");
+      var starBtn = null;
+      var exBtn = null;
+      var dotBtns = [];
+
+      var allEls = card.querySelectorAll("span, div, strong, h3, p, em, small");
+      for (var i = 0; i < allEls.length; i++) {
+        var e = allEls[i];
+        if (e.closest("button")) continue;
+        if (e.children.length > 0) continue;
+        var tx = (e.textContent || "").trim();
+        if (!tx) continue;
+
+        if (!wordEl && /^[A-Za-z][A-Za-z'\- ]{0,40}$/.test(tx) && !/^(noun|verb|adj|adv|interj|prep|conj|pron|det|num|phrase|expr|n\.|v\.|adj\.|adv\.)$/i.test(tx)) {
+          wordEl = e;
+        } else if (!posEl && /^(noun|verb|adj|adv|interj|prep|conj|pron|det|num|phrase|expr|n\.|v\.|adj\.|adv\.)$/i.test(tx)) {
+          posEl = e;
+        } else if (!arEl && /[\u0600-\u06FF]/.test(tx) && !/^(مثال|متقنة|مراجعة|جديدة|حفظ|نسخ)$/.test(tx)) {
+          arEl = e;
+        }
+      }
+
+      card.querySelectorAll("button").forEach(function (btn) {
+        if (btn.classList.contains("p-hide-speedometer")) return;
+        var tx = (btn.textContent || "").trim();
+        var meta = (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.className || "");
+
+        if (btn.classList.contains("p-rate-dot-btn") || btn.hasAttribute("data-rating") || btn.hasAttribute("data-rate")) {
+          dotBtns.push(btn);
+          return;
+        }
+        if (!audioBtn && (btn.classList.contains("p-audio-smart-btn") || /نطق|صوت|اسمع|speak|listen|audio|pronounc/i.test(meta))) {
+          audioBtn = btn;
+          return;
+        }
+        if (!starBtn && (/نجمة|مفضلة|حفظ|star|fav|bookmark|save/i.test(meta) || /^[★☆]$/.test(tx) || Boolean(btn.querySelector("svg polygon")))) {
+          starBtn = btn;
+          return;
+        }
+        if (!exBtn && (/^مثال$|^example$/i.test(tx) || /مثال|example/i.test(meta))) {
+          exBtn = btn;
+          return;
+        }
+      });
+
+      if (!wordEl || !arEl) return;
+
+      /* جمع نقاط التقييم الثلاث في حاوية واحدة لعمود النقاط */
+      var dotsWrap = null;
+      if (dotBtns.length >= 2) {
+        var commonParent = dotBtns[0].parentElement;
+        var allSame = dotBtns.every(function (d) { return d.parentElement === commonParent; });
+        if (allSame && commonParent && commonParent !== card) {
+          var nonDotKids = Array.prototype.slice.call(commonParent.children).filter(function (c) {
+            return dotBtns.indexOf(c) === -1 && !c.classList.contains("p-hide-speedometer");
+          });
+          if (nonDotKids.length === 0) {
+            dotsWrap = commonParent;
+          }
+        }
+        if (!dotsWrap && allSame && commonParent) {
+          dotsWrap = document.createElement("span");
+          commonParent.insertBefore(dotsWrap, dotBtns[0]);
+          dotBtns.forEach(function (d) { dotsWrap.appendChild(d); });
+        }
+      }
+
+      wordEl.classList.add("p-cg-word");
+      arEl.classList.add("p-cg-ar");
+      if (posEl) posEl.classList.add("p-cg-pos");
+      if (audioBtn) audioBtn.classList.add("p-cg-audio");
+      if (starBtn) starBtn.classList.add("p-cg-star");
+      if (exBtn) exBtn.classList.add("p-cg-ex");
+      if (dotsWrap) dotsWrap.classList.add("p-cg-dots");
+
+      [wordEl, arEl, posEl, audioBtn, starBtn, exBtn, dotsWrap].forEach(function (slot) {
+        markAncestorsUnwrap(card, slot);
+      });
+
+      /* إخفاء أي عنصر ثانوي خارج الأعمدة السبعة داخل الوضع المضغوط فقط لمنع اختلال المحاذاة */
+      var allDesc = card.querySelectorAll("*");
+      for (var dIdx = 0; dIdx < allDesc.length; dIdx++) {
+        var node = allDesc[dIdx];
+        if (node.closest(".p-cg-word, .p-cg-ar, .p-cg-pos, .p-cg-audio, .p-cg-star, .p-cg-ex, .p-cg-dots")) continue;
+        if (node.classList.contains("p-cg-unwrap")) continue;
+        node.classList.add("p-cg-hide");
+      }
+
+      card.classList.add("p-cg-ready");
+      card.dataset.pCgPrepared = "1";
+    });
   }
 
   function syncCompactMode() {
@@ -1060,12 +1370,21 @@
       lv.classList.contains("compact") ||
       lv.classList.contains("is-compact") ||
       lv.classList.contains("compact-view") ||
-      (listEl && (listEl.classList.contains("compact") || listEl.classList.contains("is-compact") || listEl.classList.contains("compact-view"))) ||
+      lv.getAttribute("data-compact") === "true" ||
+      (listEl && (listEl.classList.contains("compact") || listEl.classList.contains("is-compact") || listEl.classList.contains("compact-view") || listEl.getAttribute("data-compact") === "true")) ||
       lv.querySelector(".word-card.compact, .word-card.is-compact")
     );
     var btnCompact = findLessonButtonByRegex(lv, /عرض مضغوط|عرض عادي|compact/i, true);
+    if (btnCompact && btnCompact.dataset.pCompactHooked !== "1") {
+      btnCompact.dataset.pCompactHooked = "1";
+      btnCompact.addEventListener("click", function () {
+        safeSetTimeout(function () { runDomWrite(syncCompactMode); }, 60);
+      });
+    }
     var btnPressed = Boolean(btnCompact && (btnCompact.classList.contains("is-active") || btnCompact.classList.contains("active") || btnCompact.getAttribute("aria-pressed") === "true" || /عرض عادي|normal view/i.test((btnCompact.textContent || "").trim())));
-    document.body.classList.toggle("p-compact-mode", hasCompactCls || btnPressed);
+    var active = hasCompactCls || btnPressed;
+    document.body.classList.toggle("p-compact-mode", active);
+    if (active) prepareCompactGridCards(lv);
   }
 
   function organizeLessonToolbar() {
@@ -1084,7 +1403,6 @@
     var rawBar = document.getElementById("b2LessonBar");
     if (rawBar && !rawBar.classList.contains("p-moved-hidden")) rawBar.classList.add("p-moved-hidden");
 
-    /* إخفاء شريط الفلاتر القديم فقط بشرط ألا يحتوي على أي بطاقة كلمة */
     lv.querySelectorAll(".lesson-tabs, .lesson-filters, .filter-bar").forEach(function (el) {
       if (el.id === "pLessonCleanBar" || el.id === "pUnifiedFilter") return;
       if (el.querySelector(".word-card, .flashcard, #wordsList, #wordsGrid, #lessonTitle")) return;
@@ -1296,7 +1614,7 @@
   }
 
   /* ============================================================
-     11) رسالة «المحتوى غير متاح» الحقيقية + زر «العودة للرئيسية» النظيف
+     12) رسالة «المحتوى غير متاح» + زر «العودة للرئيسية» النظيف
      ============================================================ */
   function navigateToHomeReal() {
     document.querySelectorAll(".p-error-card").forEach(function (c) { c.remove(); });
@@ -1401,7 +1719,7 @@
   }
 
   /* ============================================================
-     12) تنظيف المعرّفات الخام (مثل a1_a1-l1_11_friend)
+     13) تنظيف المعرّفات الخام (مثل a1_a1-l1_11_friend)
      ============================================================ */
   var RAW_WORD_ID_RE = /\b[a-z][0-9]_[a-z0-9-]+_\d+_([a-zA-Z0-9-]+)\b/g;
 
@@ -1438,7 +1756,7 @@
   }
 
   /* ============================================================
-     13) الأرقام الإنجليزية + هدف اليوم + استعادة الموضع + الإعدادات + الرجوع
+     14) الأرقام الإنجليزية + هدف اليوم + استعادة الموضع + الإعدادات (مع الألوان الثلاثية)
      ============================================================ */
   function enforceEnglishDigits() {
     document.querySelectorAll('input[type="number"], .b2-count-input').forEach(function (inp) {
@@ -1625,12 +1943,44 @@
     home.insertBefore(bar, home.firstChild);
   }
 
+  function buildColorSlot(id, label, onPick) {
+    var slot = document.createElement("label");
+    slot.className = "p-color-slot";
+    var tx = document.createElement("span");
+    tx.textContent = label;
+    var inp = document.createElement("input");
+    inp.type = "color";
+    inp.id = id;
+    inp.addEventListener("input", function () { onPick(inp.value); });
+    slot.appendChild(tx);
+    slot.appendChild(inp);
+    return slot;
+  }
+
   function mountSettingsExtras() {
     if (document.getElementById("pSettingsBox")) return;
     var anchor = document.getElementById("b2SettingsMethodsBtn") || document.getElementById("dailyGoalSelect");
     if (!anchor || !anchor.parentElement) return;
 
     var box = document.createElement("div"); box.id = "pSettingsBox"; box.className = "p-settings-box";
+
+    /* منتقي الألوان الثلاثي (الأساسي / الثاني الظلال والبطاقات / الثالث لون التمييز) */
+    var colorLbl = document.createElement("div");
+    colorLbl.className = "p-settings-row";
+    var cTitle = document.createElement("strong");
+    cTitle.textContent = t("تخصيص الألوان الثلاثة:", "Custom 3-Color Theme:");
+    var cReset = document.createElement("button");
+    cReset.type = "button"; cReset.className = "secondary";
+    cReset.textContent = t("إعادة الافتراضي", "Reset Colors");
+    cReset.addEventListener("click", resetCustomThreeColors);
+    colorLbl.appendChild(cTitle);
+    colorLbl.appendChild(cReset);
+
+    var colorGrid = document.createElement("div");
+    colorGrid.className = "p-color-grid";
+    colorGrid.appendChild(buildColorSlot("pColorBgInput", t("1) الأساسي (الخلفية)", "1) Base (Background)"), function (v) { setCustomThreeColor("bg", v); }));
+    colorGrid.appendChild(buildColorSlot("pColorSurfaceInput", t("2) الثاني (البطاقات والظلال)", "2) Cards & Shades"), function (v) { setCustomThreeColor("surface", v); }));
+    colorGrid.appendChild(buildColorSlot("pColorAccentInput", t("3) الثالث (لون التمييز)", "3) Accent Color"), function (v) { setCustomThreeColor("accent", v); }));
 
     var rowSpd = document.createElement("div"); rowSpd.className = "p-settings-row";
     var spdLbl = document.createElement("span"); spdLbl.textContent = t("سرعة النطق:", "Speech speed:");
@@ -1649,7 +1999,7 @@
 
     var row1 = document.createElement("div"); row1.className = "p-settings-row";
     var lbl = document.createElement("span"); lbl.textContent = t("اتجاه سحب البطاقات:", "Card swipe direction:");
-    var toggle = document.createElement("button"); toggle.type = "button";
+    var toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "secondary";
     function paintSwipe() {
       var m = localStorage.getItem(SWIPE_KEY) || "horizontal";
       toggle.textContent = m === "vertical" ? t("فوق / تحت", "Up / Down") : t("يمين / يسار", "Left / Right");
@@ -1671,7 +2021,7 @@
       var backup = snapshotVocabStorage(), undone = false;
       try {
         Object.keys(backup).forEach(function (k) {
-          if (k.indexOf("vocab_") === 0 && k !== SWIPE_KEY && k !== SPEED_KEY && k !== FILTER_KEY && k !== "vocab_study_methods_v1" && k !== "vocab_smart_repeat_v1") {
+          if (k.indexOf("vocab_") === 0 && k !== SWIPE_KEY && k !== SPEED_KEY && k !== FILTER_KEY && k !== COLORS_KEY && k !== "vocab_study_methods_v1" && k !== "vocab_smart_repeat_v1") {
             localStorage.removeItem(k);
           }
         });
@@ -1681,10 +2031,13 @@
     });
     row2.appendChild(resetBtn);
 
+    box.appendChild(colorLbl);
+    box.appendChild(colorGrid);
     box.appendChild(rowSpd);
     box.appendChild(row1);
     box.appendChild(row2);
     anchor.parentElement.insertBefore(box, anchor.nextSibling);
+    syncColorInputsUi();
   }
 
   function getActiveView() {
@@ -1699,6 +2052,8 @@
     if (quiet.length) return { kind: "quiet", el: quiet[quiet.length - 1] };
     var b2 = document.querySelectorAll(".b2-overlay");
     if (b2.length) return { kind: "b2", el: b2[b2.length - 1] };
+    var am = document.getElementById("audioModal");
+    if (am && !am.hidden && isVisible(am)) return { kind: "audio", el: am };
     var cands = document.querySelectorAll('.modal:not([hidden]), [role="dialog"]:not([hidden]), #settingsModal:not([hidden]), #statsModal:not([hidden])');
     for (var i = cands.length - 1; i >= 0; i--) if (isVisible(cands[i])) return { kind: "app", el: cands[i] };
     return null;
@@ -1724,6 +2079,12 @@
 
   function closeModalNode(m) {
     if (!m || !m.el) return false;
+    if (m.kind === "audio") {
+      var ab = document.getElementById("closeAudioModalBtn");
+      if (ab) { ab.click(); return true; }
+      m.el.hidden = true;
+      return true;
+    }
     if (m.kind === "quiet") { var qb = m.el.querySelector(".p-quiet-close"); if (qb) { qb.click(); return true; } m.el.remove(); return true; }
     if (m.kind === "b2") { var cb = m.el.querySelector(".b2-head button"); if (cb) { cb.click(); return true; } m.el.remove(); return true; }
     var appClose = m.el.querySelector('[data-close], .modal-close, .close-btn, button[aria-label*="إغلاق"], button[aria-label*="Close"], button[aria-label*="close"]');
@@ -1805,6 +2166,8 @@
     getFilter: getSavedFilter,
     setFilter: setSavedFilter,
     goHome: navigateToHomeReal,
+    refreshStatsTrend: function () { runDomWrite(calmHeaderButtons); },
+    applyColors: function () { runDomWrite(applyCustomThreeColors); },
     sanitizeErrors: function () { runDomWrite(sanitizeErrorMessages); },
     refreshHome: function () { runDomWrite(arrangeHomeLayout); },
     refreshLessonBar: function () { runDomWrite(function () { organizeLessonToolbar(); syncFocusMode(); }); },
@@ -1814,6 +2177,8 @@
   function runAllPasses() {
     runDomWrite(function () {
       syncThemeIcons();
+      applyCustomThreeColors();
+      hookNativeColorPickers();
       calmHeaderButtons();
       syncOfflineBar();
       suppressTrivialBrandToast();
