@@ -4,7 +4,7 @@
   var SWIPE_KEY = "vocab_swipe_dir_v1";
   var LAST_POS_KEY = "vocab_last_pos_v1";
   var GOAL_DISMISS_KEY = "vocab_goal_dismiss_v1";
-  var BANNER_CLOSED_KEY = "p_banner_closed_v11";
+  var BANNER_CLOSED_KEY = "p_banner_closed_v12";
   var SPEED_KEY = "vocab_global_speed_v10";
   var FILTER_KEY = "vocab_lesson_filter_v10";
 
@@ -20,8 +20,6 @@
   var suppressNextClick = false;
   var lessonMoreOpen = false;
   var lastFilterSig = "";
-
-  var movedHeaderRefs = { lang: null, theme: null, audio: null, search: null };
 
   function isEn() {
     var l = (document.documentElement.getAttribute("lang") || "").toLowerCase();
@@ -46,7 +44,7 @@
   }
 
   function isVisible(el) {
-    if (!el || el.hidden || el.classList.contains("p-clean-hidden") || el.classList.contains("p-moved-hidden") || el.classList.contains("p-hdr-moved")) return false;
+    if (!el || el.hidden || el.classList.contains("p-clean-hidden") || el.classList.contains("p-moved-hidden")) return false;
     var cs = getComputedStyle(el);
     if (cs.display === "none" || cs.visibility === "hidden") return false;
     return el.offsetParent !== null || cs.position === "fixed";
@@ -64,7 +62,7 @@
   }
 
   /* ============================================================
-     1) إدارة سرعة النطق العالمية (ثابتة لكل أصوات الموقع)
+     1) إدارة سرعة النطق (تُسمى «سرعة النطق» فقط في كل مكان)
      ============================================================ */
   function getSavedSpeed() {
     try {
@@ -104,7 +102,7 @@
         });
       }
     });
-    showBackToast(t("تم تثبيت سرعة النطق لكل الموقع: ", "Global speech speed saved: ") + formatSpeedLabel(v));
+    showBackToast(t("سرعة النطق: ", "Speech speed: ") + formatSpeedLabel(v));
   }
 
   function installSpeechSpeedHook() {
@@ -213,17 +211,15 @@
   }
 
   /* ============================================================
-     4) اختصار الشريط العلوي (إبقاء الأساسيات ونقل الباقي داخل الإعدادات)
+     4) الشريط العلوي المرتّب (إظهار جميع الأزرار وتنسيقها بدون إخفاء)
      ============================================================ */
-  function streamlineHeader() {
+  function calmHeaderButtons() {
     var hdr = document.querySelector("header, .topbar, #appHeader");
     if (!hdr) return;
 
-    var btns = Array.prototype.slice.call(hdr.querySelectorAll("button"));
-    btns.forEach(function (btn) {
-      var txt = (btn.textContent || "").trim();
-      var aria = (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.id || "") + " " + (btn.className || "");
-
+    Array.prototype.slice.call(hdr.querySelectorAll("button")).forEach(function (btn) {
+      /* إزالة أي إخفاء سابق كان يختفي فيه القمر/الشمس أو باقي الأزرار */
+      btn.classList.remove("p-hdr-moved");
       if (btn.classList.contains("is-active") || btn.getAttribute("aria-pressed") === "true") {
         btn.classList.add("p-header-calm-active");
       } else {
@@ -231,27 +227,6 @@
       }
       if (btn.style && btn.style.borderColor && /10b981|16,\s*185|green|emerald|34d399|047857/i.test(btn.style.borderColor)) {
         btn.style.borderColor = "";
-      }
-
-      /* العناصر الأساسية التي تبقى في الشريط العلوي: الشعار، الإحصائيات، الإعدادات، الحساب */
-      if (/vocabulary|الحساب|account|profile|إعداد|setting|إحصائ|تقدم|stats|progress/i.test(txt + " " + aria)) {
-        btn.classList.remove("p-hdr-moved");
-        return;
-      }
-
-      /* نقل زر البحث Ctrl+K، زر اللغة EN/AR، زر الثيم (شمس/قمر)، وزر الصوت إلى الإعدادات */
-      if (/ctrl\+k|بحث|search/i.test(txt + " " + aria)) {
-        movedHeaderRefs.search = btn;
-        btn.classList.add("p-hdr-moved");
-      } else if (/^(en|ar|عربي|عربى)$/i.test(txt) || /lang|لغة/i.test(aria)) {
-        movedHeaderRefs.lang = btn;
-        btn.classList.add("p-hdr-moved");
-      } else if (btn.querySelector("#themeIconSun, #themeIconMoon") || /theme|dark|light|ثيم|داكن|فاتح|ليلي/i.test(aria)) {
-        movedHeaderRefs.theme = btn;
-        btn.classList.add("p-hdr-moved");
-      } else if (/audio|sound|صوت|استماع|مركز/i.test(aria)) {
-        movedHeaderRefs.audio = btn;
-        btn.classList.add("p-hdr-moved");
       }
     });
   }
@@ -413,7 +388,7 @@
   }
 
   /* ============================================================
-     7) نقاط التقييم الدائرية + زر الصوت الذكي (بدون رقم سرعة لاصق بالأيقونة)
+     7) نقاط التقييم الدائرية + زر الصوت الذكي (وميض أخضر + سرعة النطق)
      ============================================================ */
   function fixRatingDots() {
     var containers = document.querySelectorAll(".word-card, .flashcard, .word-item, .word-row, .flashcard-actions, .word-actions");
@@ -460,7 +435,7 @@
 
     var ttl = document.createElement("div");
     ttl.className = "p-speed-pop-title";
-    ttl.textContent = t("سرعة النطق لكل الموقع", "Global speech speed");
+    ttl.textContent = t("سرعة النطق", "Speech speed");
     pop.appendChild(ttl);
 
     var row = document.createElement("div");
@@ -527,7 +502,6 @@
       var txt = toEnDigits((btn.textContent || "").trim());
       var aria = (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.className || "") + " " + (btn.getAttribute("data-action") || "");
 
-      /* إخفاء أيقونة عداد السرعة (0.6x / slow) نهائياً */
       if (!btn.classList.contains("p-audio-smart-btn") && !btn.classList.contains("p-spd-opt")) {
         var isSpeedVal = /^0?\.\d+\s*x$/i.test(txt) || /^x\s*0?\.\d+$/i.test(txt);
         var isSlowIcon = /\b(slow|slow-btn|speed-btn)\b/i.test(aria) || (/نطق بطيء|سرعة بطيئة|بطيء|slow\s*audio|slow\s*speak/i.test(aria) && txt.length <= 8);
@@ -538,9 +512,7 @@
         }
       }
 
-      /* إزالة أي شارة سرعة قديمة كانت ملتصقة بالسماعة */
       btn.querySelectorAll(".p-audio-spd-tag").forEach(function (tag) { tag.remove(); });
-
       if (btn.dataset.pAudioUpgraded === "1") return;
       if (txt.length > 14) return;
       if (/تلقائي|للكل|all|auto|مراجعة|صامت|copy|نسخ|example|مثال|star|نجمة|refresh|إعادة/i.test(txt + " " + aria)) return;
@@ -551,7 +523,7 @@
       btn.dataset.pAudioUpgraded = "1";
       btn.classList.add("p-audio-smart-btn");
       if (!txt) btn.classList.add("is-icon-only-audio");
-      btn.setAttribute("title", t("ضغطة للنطق — ضغطة مطوّلة لاختيار سرعة الموقع", "Tap to speak — hold to set site speed"));
+      btn.setAttribute("title", t("ضغطة للنطق — ضغطة مطوّلة لضبط سرعة النطق", "Tap to speak — hold for speech speed"));
 
       var fill = document.createElement("span");
       fill.className = "p-audio-fill";
@@ -598,7 +570,6 @@
           ev.stopPropagation();
           return;
         }
-        /* ضغطة واحدة: وميض أخضر هادئ يؤكد التفاعل */
         btn.classList.add("is-tap-glow");
         safeSetTimeout(function () { btn.classList.remove("is-tap-glow"); }, 650);
       }, true);
@@ -701,7 +672,7 @@
   }
 
   /* ============================================================
-     9) الصفحة الرئيسية + مدخل صالة المراجعة الصامتة (وحذف نسخ الصعبة)
+     9) الصفحة الرئيسية + مدخل صالة المراجعة الصامتة
      ============================================================ */
   function findHomeRoot() {
     return document.getElementById("homeView") || document.querySelector("main");
@@ -716,15 +687,11 @@
     try {
       var st = (window.VocabB2 && window.VocabB2.getState) ? window.VocabB2.getState() : null;
       if (st && st.mistakes) {
-        Object.keys(st.mistakes).forEach(function (k) {
-          if (Number(st.mistakes[k]) > 0) seen[k] = true;
-        });
+        Object.keys(st.mistakes).forEach(function (k) { if (Number(st.mistakes[k]) > 0) seen[k] = true; });
       }
       var local = JSON.parse(localStorage.getItem("vocab_word_stats_v1") || "{}");
       if (local && typeof local === "object") {
-        Object.keys(local).forEach(function (k) {
-          if (local[k] && Number(local[k].bad) > 0) seen[k] = true;
-        });
+        Object.keys(local).forEach(function (k) { if (local[k] && Number(local[k].bad) > 0) seen[k] = true; });
       }
     } catch (e) {}
     return Object.keys(seen).length;
@@ -739,11 +706,9 @@
       if (node.children.length > 2) continue;
       var txt = (node.textContent || "").trim();
       if (!txt || txt.length > 52) continue;
-
       var matched = false;
       for (var p = 0; p < patterns.length; p++) { if (patterns[p].test(txt)) { matched = true; break; } }
       if (!matched) continue;
-
       var cur = node, chosen = null;
       while (cur && cur !== home && cur !== document.body && cur.tagName !== "MAIN") {
         if (excludeNodes && excludeNodes.indexOf(cur) !== -1) break;
@@ -810,35 +775,21 @@
 
   function mountHomeQuickTools(home, insertAfterEl) {
     if (!home) return;
-    /* إزالة زر نسخ الصعبة نهائياً إن وُجد */
     var oldCopy = document.getElementById("pCopyHardBtn");
     if (oldCopy) oldCopy.remove();
 
     var bar = document.getElementById("pHomeQuickTools");
     if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "pHomeQuickTools";
-
-      var quietBtn = document.createElement("button");
-      quietBtn.type = "button";
-      quietBtn.id = "pOpenQuietBtn";
-
+      bar = document.createElement("div"); bar.id = "pHomeQuickTools";
+      var quietBtn = document.createElement("button"); quietBtn.type = "button"; quietBtn.id = "pOpenQuietBtn";
       var textBox = document.createElement("span");
-      var ttl = document.createElement("span");
-      ttl.className = "p-quiet-entry-title";
+      var ttl = document.createElement("span"); ttl.className = "p-quiet-entry-title";
       ttl.textContent = t("المراجعة الصامتة قبل النوم", "Quiet Bedtime Review");
-      var sub = document.createElement("span");
-      sub.className = "p-quiet-entry-sub";
+      var sub = document.createElement("span"); sub.className = "p-quiet-entry-sub";
       sub.textContent = t("تعرّف على الكلمات التي أخطأت فيها وراجعها بهدوء", "Review the exact words you missed calmly");
-      textBox.appendChild(ttl);
-      textBox.appendChild(sub);
-
-      var badge = document.createElement("span");
-      badge.id = "pQuietMistakeBadge";
-      badge.className = "p-quiet-entry-badge p-ltr-num";
-
-      quietBtn.appendChild(textBox);
-      quietBtn.appendChild(badge);
+      textBox.appendChild(ttl); textBox.appendChild(sub);
+      var badge = document.createElement("span"); badge.id = "pQuietMistakeBadge"; badge.className = "p-quiet-entry-badge p-ltr-num";
+      quietBtn.appendChild(textBox); quietBtn.appendChild(badge);
       quietBtn.addEventListener("click", function () {
         if (window.VocabStudyEngine && typeof window.VocabStudyEngine.openQuietReview === "function") {
           window.VocabStudyEngine.openQuietReview();
@@ -846,7 +797,6 @@
           showBackToast(t("افتح أي مستوى أولاً ثم أعد المحاولة", "Open a level first, then try again"));
         }
       });
-
       bar.appendChild(quietBtn);
     }
 
@@ -854,9 +804,7 @@
     if (bdg) {
       var cnt = countMistakenWords();
       bdg.classList.toggle("is-clean", cnt === 0);
-      bdg.textContent = cnt > 0
-        ? toEnDigits(cnt + t(" للمراجعة", " to review"))
-        : t("سجلك نظيف", "All clear");
+      bdg.textContent = cnt > 0 ? toEnDigits(cnt + t(" للمراجعة", " to review")) : t("سجلك نظيف", "All clear");
     }
 
     if (insertAfterEl && insertAfterEl.parentElement === home) {
@@ -954,7 +902,7 @@
   }
 
   /* ============================================================
-     10) تنظيم شريط الدرس والفلتر الواحد بدون اختفاء الكلمات أبداً
+     10) تنظيم شريط الدرس بأمان (بدون إخفاء حاوية الكلمات أو الشاشة السوداء!)
      ============================================================ */
   function getSavedFilter() {
     try {
@@ -997,23 +945,19 @@
     var lv = document.getElementById("lessonView");
     if (!lv || !isVisible(lv)) return;
 
+    /* ضمان عدم بقاء أي حاوية دروس مخفية بالخطأ */
+    lv.querySelectorAll(".p-moved-hidden").forEach(function (el) {
+      if (el.id !== "b2LessonBar") el.classList.remove("p-moved-hidden");
+    });
+
     var rawBar = document.getElementById("b2LessonBar");
     if (rawBar && !rawBar.classList.contains("p-moved-hidden")) rawBar.classList.add("p-moved-hidden");
 
-    /* إخفاء صفوف الفلترة والأدوات المكررة بأمان (دون لمس حاوية الكلمات أو العنوان) */
-    var candidates = lv.querySelectorAll("div, section, nav");
-    for (var i = 0; i < candidates.length; i++) {
-      var box = candidates[i];
-      if (box.id === "pLessonCleanBar" || box.id === "pUnifiedFilter" || box.id === "pResumeBadge" || box.id === "pEmptyFilterMsg") continue;
-      if (box.closest("#pLessonCleanBar, #pUnifiedFilter, .word-card, .flashcard")) continue;
-      if (box.querySelector("#backToLevelBtn, #lessonTitle, .word-card, .flashcard, #wordsList, #wordsGrid, #flashcardWrap, #pLessonCleanBar")) continue;
-
-      var txt = (box.textContent || "").trim();
-      var bCnt = box.querySelectorAll("button").length;
-      if (bCnt >= 2 && /(لم أدرسها|محفوظة|للمراجعة|Anki CSV|عرض مضغوط|إخفاء المعاني|استماع الكل|استمع للكل|طباعة \/ PDF|وضع التركيز|تصفير الدرس|إتمام الدرس|إتقان:|بطاقات سريعة|أدوار ولعب|كل الوسوم|25m|00:00)/i.test(txt)) {
-        box.classList.add("p-moved-hidden");
-      }
-    }
+    /* إخفاء شريط الفلاتر القديم فقط (بالمحددات الصريحة، بدون أي بحث عشوائي بالـ div) */
+    var oldTabs = lv.querySelectorAll(".lesson-tabs, .lesson-filters, .filter-bar");
+    oldTabs.forEach(function (el) {
+      if (el.id !== "pLessonCleanBar" && el.id !== "pUnifiedFilter") el.classList.add("p-moved-hidden");
+    });
 
     var btnStartQuiz = findLessonButtonByRegex(lv, /ابدأ أسئلة|start quiz/i, true);
     var btnCardsTab = findLessonButtonByRegex(lv, /بطاقات سريعة|بطاقات|flashcard/i, true);
@@ -1037,36 +981,20 @@
 
     var bar = document.getElementById("pLessonCleanBar");
     if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "pLessonCleanBar";
-      bar.className = "p-lesson-clean-bar";
-
-      var quizB = document.createElement("button");
-      quizB.type = "button"; quizB.id = "pCleanQuizBtn"; quizB.className = "p-primary-soft";
-      bar.appendChild(quizB);
-
-      var modeB = document.createElement("button");
-      modeB.type = "button"; modeB.id = "pCleanCardsBtn";
-      bar.appendChild(modeB);
-
+      bar = document.createElement("div"); bar.id = "pLessonCleanBar"; bar.className = "p-lesson-clean-bar";
+      var quizB = document.createElement("button"); quizB.type = "button"; quizB.id = "pCleanQuizBtn"; quizB.className = "p-primary-soft";
+      var modeB = document.createElement("button"); modeB.type = "button"; modeB.id = "pCleanCardsBtn";
       var moreWrap = document.createElement("div"); moreWrap.className = "p-more-wrap";
-      var moreB = document.createElement("button");
-      moreB.type = "button"; moreB.id = "pCleanMoreBtn"; moreB.className = "p-more-btn";
-      moreB.setAttribute("aria-expanded", "false");
-      moreB.textContent = t("المزيد ▾", "More ▾");
-
-      var menu = document.createElement("div");
-      menu.id = "pCleanMoreMenu"; menu.className = "p-more-menu"; menu.hidden = true;
-
+      var moreB = document.createElement("button"); moreB.type = "button"; moreB.id = "pCleanMoreBtn"; moreB.className = "p-more-btn";
+      moreB.setAttribute("aria-expanded", "false"); moreB.textContent = t("المزيد ▾", "More ▾");
+      var menu = document.createElement("div"); menu.id = "pCleanMoreMenu"; menu.className = "p-more-menu"; menu.hidden = true;
       moreB.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        lessonMoreOpen = !lessonMoreOpen;
+        ev.stopPropagation(); lessonMoreOpen = !lessonMoreOpen;
         menu.hidden = !lessonMoreOpen;
         moreB.setAttribute("aria-expanded", lessonMoreOpen ? "true" : "false");
       });
-
       moreWrap.appendChild(moreB); moreWrap.appendChild(menu);
-      bar.appendChild(moreWrap);
+      bar.appendChild(quizB); bar.appendChild(modeB); bar.appendChild(moreWrap);
     }
 
     var qBtn = bar.querySelector("#pCleanQuizBtn");
@@ -1074,9 +1002,7 @@
     qBtn.onclick = function () {
       if (window.VocabStudyEngine && typeof window.VocabStudyEngine.openCountLaunchModal === "function") {
         window.VocabStudyEngine.openCountLaunchModal(null, t("تدريب الدرس (اختر العدد)", "Lesson Practice"), false);
-      } else if (btnStartQuiz) {
-        btnStartQuiz.click();
-      }
+      } else if (btnStartQuiz) btnStartQuiz.click();
     };
 
     var cBtn = bar.querySelector("#pCleanCardsBtn");
@@ -1092,14 +1018,10 @@
     while (menuEl.firstChild) menuEl.removeChild(menuEl.firstChild);
 
     function addMenuEntry(label, onClick) {
-      var it = document.createElement("button");
-      it.type = "button"; it.className = "p-more-item"; it.textContent = label;
+      var it = document.createElement("button"); it.type = "button"; it.className = "p-more-item"; it.textContent = label;
       it.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        lessonMoreOpen = false;
-        menuEl.hidden = true;
-        var mb = bar.querySelector("#pCleanMoreBtn");
-        if (mb) mb.setAttribute("aria-expanded", "false");
+        ev.stopPropagation(); lessonMoreOpen = false; menuEl.hidden = true;
+        var mb = bar.querySelector("#pCleanMoreBtn"); if (mb) mb.setAttribute("aria-expanded", "false");
         onClick();
       });
       menuEl.appendChild(it);
@@ -1152,15 +1074,13 @@
 
     var uf = document.getElementById("pUnifiedFilter");
     if (!uf) {
-      uf = document.createElement("div");
-      uf.id = "pUnifiedFilter"; uf.className = "p-unified-filter";
+      uf = document.createElement("div"); uf.id = "pUnifiedFilter"; uf.className = "p-unified-filter";
       [
         { id: "all", ar: "الكل", en: "All" },
         { id: "hard", ar: "الصعبة", en: "Hard" },
         { id: "new", ar: "الجديدة", en: "New" }
       ].forEach(function (opt) {
-        var b = document.createElement("button");
-        b.type = "button"; b.className = "p-uf-btn"; b.dataset.uf = opt.id; b.textContent = t(opt.ar, opt.en);
+        var b = document.createElement("button"); b.type = "button"; b.className = "p-uf-btn"; b.dataset.uf = opt.id; b.textContent = t(opt.ar, opt.en);
         b.addEventListener("click", function () { setSavedFilter(opt.id); });
         uf.appendChild(b);
       });
@@ -1210,13 +1130,9 @@
     var emptyMsg = document.getElementById("pEmptyFilterMsg");
     if (shownCount === 0 && f !== "all") {
       if (!emptyMsg) {
-        emptyMsg = document.createElement("div");
-        emptyMsg.id = "pEmptyFilterMsg";
-        emptyMsg.className = "p-empty-filter-msg";
-        var sp = document.createElement("span");
-        sp.textContent = t("لا توجد كلمات في هذا القسم حالياً.", "No words in this filter right now.");
-        var showAllBtn = document.createElement("button");
-        showAllBtn.type = "button"; showAllBtn.className = "p-primary-soft";
+        emptyMsg = document.createElement("div"); emptyMsg.id = "pEmptyFilterMsg"; emptyMsg.className = "p-empty-filter-msg";
+        var sp = document.createElement("span"); sp.textContent = t("لا توجد كلمات في هذا القسم حالياً.", "No words in this filter right now.");
+        var showAllBtn = document.createElement("button"); showAllBtn.type = "button"; showAllBtn.className = "p-primary-soft";
         showAllBtn.textContent = t("اعرض الكل", "Show All");
         showAllBtn.addEventListener("click", function () { setSavedFilter("all"); });
         emptyMsg.appendChild(sp); emptyMsg.appendChild(showAllBtn);
@@ -1242,39 +1158,24 @@
   }
 
   /* ============================================================
-     11) رسالة «المحتوى غير متاح» الحقيقية + زر «العودة للرئيسية» التفاعلي فعلاً
+     11) رسالة «المحتوى غير متاح» الحقيقية + زر «العودة للرئيسية» النظيف
      ============================================================ */
   function navigateToHomeReal() {
-    /* 1) مسح بطاقات الخطأ حتى لا تبقى عالقة فوق الرئيسية */
+    /* إزالة بطاقة الخطأ بهدوء ثم الرجوع عبر زر الرئيسية الأصلي إن كان متاحاً */
     document.querySelectorAll(".p-error-card").forEach(function (c) { c.remove(); });
-    document.querySelectorAll("[data-p-err-clean='1']").forEach(function (el) {
-      el.removeAttribute("data-p-err-clean");
-      if (!el.id || el.id !== "homeView") el.textContent = "";
-    });
     lastDataError = null;
 
-    /* 2) الضغط على زر الرئيسية الحقيقي في الشريط السفلي أو العلوي */
-    var realBtns = [
-      document.getElementById("backToHomeBtn"),
-      document.querySelector('nav.bottom-nav button[data-view="home"], #bottomNav button[data-view="home"], [data-nav-tab="home"]'),
-      document.querySelector('header .brand, header .logo, #brandBtn, #logoBtn')
-    ];
-    for (var i = 0; i < realBtns.length; i++) {
-      if (realBtns[i]) {
-        try { realBtns[i].click(); } catch (e) {}
-      }
+    var homeBtn = document.getElementById("backToHomeBtn") || document.querySelector('nav.bottom-nav button[data-view="home"], #bottomNav button[data-view="home"], [data-nav-tab="home"]');
+    if (homeBtn) {
+      try { homeBtn.click(); return; } catch (e) {}
     }
 
-    /* 3) ضمان إظهار الصفحة الرئيسية وإخفاء المستوى/الدرس حتى لو لم يستجب الزر */
     var home = document.getElementById("homeView");
     var lvl = document.getElementById("levelView");
     var les = document.getElementById("lessonView");
     if (home) { home.hidden = false; home.style.display = ""; home.classList.remove("hidden", "p-clean-hidden"); }
     if (lvl) { lvl.hidden = true; lvl.style.display = "none"; }
     if (les) { les.hidden = true; les.style.display = "none"; }
-
-    try { if (location.hash && location.hash !== "#home") location.hash = "#home"; } catch (e) {}
-    safeSetTimeout(function () { runDomWrite(arrangeHomeLayout); }, 60);
   }
 
   function buildCleanErrorCard(kind) {
@@ -1311,7 +1212,6 @@
   }
 
   function sanitizeErrorMessages() {
-    /* لو المستخدم حالياً في الرئيسية، أزل أي بطاقة خطأ عالقة من مستوى سابق */
     var home = document.getElementById("homeView");
     var lvl = document.getElementById("levelView");
     if (home && isVisible(home) && (!lvl || !isVisible(lvl))) {
@@ -1595,29 +1495,8 @@
 
     var box = document.createElement("div"); box.id = "pSettingsBox"; box.className = "p-settings-box";
 
-    /* الأزرار المنقولة من الشريط العلوي لتبقى متاحة بنظافة */
-    var quickGrid = document.createElement("div"); quickGrid.className = "p-quick-settings-grid";
-    var qTheme = document.createElement("button"); qTheme.type = "button"; qTheme.className = "secondary";
-    qTheme.textContent = t("تبديل الوضع (فاتح / داكن)", "Toggle Light / Dark");
-    qTheme.addEventListener("click", function () { if (movedHeaderRefs.theme) movedHeaderRefs.theme.click(); });
-
-    var qLang = document.createElement("button"); qLang.type = "button"; qLang.className = "secondary";
-    qLang.textContent = t("تبديل اللغة (AR / EN)", "Switch Language (AR / EN)");
-    qLang.addEventListener("click", function () { if (movedHeaderRefs.lang) movedHeaderRefs.lang.click(); });
-
-    var qAudio = document.createElement("button"); qAudio.type = "button"; qAudio.className = "secondary";
-    qAudio.textContent = t("مركز التحكم بالصوت", "Audio Control Center");
-    qAudio.addEventListener("click", function () { if (movedHeaderRefs.audio) movedHeaderRefs.audio.click(); });
-
-    var qSearch = document.createElement("button"); qSearch.type = "button"; qSearch.className = "secondary";
-    qSearch.textContent = t("البحث السريع (Ctrl+K)", "Quick Search (Ctrl+K)");
-    qSearch.addEventListener("click", function () { if (movedHeaderRefs.search) movedHeaderRefs.search.click(); });
-
-    quickGrid.appendChild(qTheme); quickGrid.appendChild(qLang);
-    quickGrid.appendChild(qAudio); quickGrid.appendChild(qSearch);
-
     var rowSpd = document.createElement("div"); rowSpd.className = "p-settings-row";
-    var spdLbl = document.createElement("span"); spdLbl.textContent = t("سرعة النطق لكل الموقع:", "Global speech speed:");
+    var spdLbl = document.createElement("span"); spdLbl.textContent = t("سرعة النطق:", "Speech speed:");
     var spdWrap = document.createElement("div"); spdWrap.id = "pSettingsSpeedWrap";
     spdWrap.style.display = "inline-flex"; spdWrap.style.gap = "5px";
     [0.5, 0.75, 1.0].forEach(function (sVal) {
@@ -1665,7 +1544,6 @@
     });
     row2.appendChild(resetBtn);
 
-    box.appendChild(quickGrid);
     box.appendChild(rowSpd);
     box.appendChild(row1);
     box.appendChild(row2);
@@ -1742,17 +1620,14 @@
       if (speedPopoverEl && !speedPopoverEl.hidden) { hideSpeedPopover(); pushGuard({ vnav: "spd-closed" }); return; }
       if (lessonMoreOpen) {
         lessonMoreOpen = false;
-        var mm = document.getElementById("pCleanMoreMenu");
-        if (mm) mm.hidden = true;
-        pushGuard({ vnav: "more-closed" });
-        return;
+        var mm = document.getElementById("pCleanMoreMenu"); if (mm) mm.hidden = true;
+        pushGuard({ vnav: "more-closed" }); return;
       }
       var openMenus = document.querySelectorAll(".p-dd-menu:not([hidden])");
       if (openMenus.length) {
         openMenus.forEach(function (m) { m.hidden = true; });
         document.querySelectorAll(".p-dd-wrap").forEach(function (w) { w.classList.remove("is-open"); });
-        pushGuard({ vnav: "menu-closed" });
-        return;
+        pushGuard({ vnav: "menu-closed" }); return;
       }
       var modal = findVisibleAppModal();
       if (modal && closeModalNode(modal)) { lastNavSig = "view:" + getActiveView(); return; }
@@ -1773,10 +1648,8 @@
     document.querySelectorAll(".p-dd-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
     if (lessonMoreOpen) {
       lessonMoreOpen = false;
-      var mm = document.getElementById("pCleanMoreMenu");
-      if (mm) mm.hidden = true;
-      var mb = document.getElementById("pCleanMoreBtn");
-      if (mb) mb.setAttribute("aria-expanded", "false");
+      var mm = document.getElementById("pCleanMoreMenu"); if (mm) mm.hidden = true;
+      var mb = document.getElementById("pCleanMoreBtn"); if (mb) mb.setAttribute("aria-expanded", "false");
     }
     hideSpeedPopover();
   });
@@ -1804,7 +1677,7 @@
   function runAllPasses() {
     runDomWrite(function () {
       syncThemeIcons();
-      streamlineHeader();
+      calmHeaderButtons();
       syncOfflineBar();
       suppressTrivialBrandToast();
       mountWelcomeBanner();
