@@ -2261,3 +2261,214 @@ html[data-reduce-motion="true"] * {
     font-size: 0.82rem;
   }
 }
+
+/* === UI POLISH v15 (CLEAN): NATIVE COLOR-SCHEME, #openProgressBtn DIRECTION LOCK, :where() BUTTON FIX, DARK CHECKBOXES === */
+
+:root {
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* 1) قفل زر الإحصائيات (#openProgressBtn): الإطار + التعبئة + الأيقونة تطابق اتجاه السهم المرسوم فعلياً */
+header #openProgressBtn,
+.topbar #openProgressBtn,
+#appHeader #openProgressBtn,
+header button.p-hdr-stats-btn,
+.topbar button.p-hdr-stats-btn,
+#appHeader button.p-hdr-stats-btn,
+header #openProgressBtn:has(polyline[points*="15 7"]),
+.topbar #openProgressBtn:has(polyline[points*="15 7"]),
+#appHeader #openProgressBtn:has(polyline[points*="15 7"]) {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+header #openProgressBtn svg,
+header button.p-hdr-stats-btn svg,
+.topbar button.p-hdr-stats-btn svg,
+#appHeader button.p-hdr-stats-btn svg {
+  color: var(--text) !important;
+  stroke: var(--text) !important;
+}
+header #openProgressBtn svg polyline,
+header #openProgressBtn svg path,
+header #openProgressBtn svg line,
+header button.p-hdr-stats-btn svg polyline,
+header button.p-hdr-stats-btn svg path,
+header button.p-hdr-stats-btn svg line {
+  stroke: currentColor !important;
+}
+
+/* صعود (22 7): إطار + تعبئة + أيقونة خضراء متطابقة */
+header #openProgressBtn:has(polyline[points*="22 7"]),
+.topbar #openProgressBtn:has(polyline[points*="22 7"]),
+#appHeader #openProgressBtn:has(polyline[points*="22 7"]),
+header button.p-hdr-stats-btn:has(polyline[points*="22 7"]),
+.topbar button.p-hdr-stats-btn:has(polyline[points*="22 7"]),
+#appHeader button.p-hdr-stats-btn:has(polyline[points*="22 7"]),
+header button.p-hdr-stats-btn.is-trend-up:not(:has(polyline[points*="22 17"])):not(:has(polyline[points*="15 7"])) {
+  background: var(--p-ok-soft) !important;
+  border: 1px solid var(--p-ok) !important;
+  border-color: var(--p-ok) !important;
+  color: var(--p-ok-text) !important;
+}
+header #openProgressBtn:has(polyline[points*="22 7"]) svg,
+.topbar #openProgressBtn:has(polyline[points*="22 7"]) svg,
+#appHeader #openProgressBtn:has(polyline[points*="22 7"]) svg,
+header button.p-hdr-stats-btn:has(polyline[points*="22 7"]) svg,
+header button.p-hdr-stats-btn.is-trend-up:not(:has(polyline[points*="22 17"])):not(:has(polyline[points*="15 7"])) svg {
+  color: var(--p-ok-text) !important;
+  stroke: var(--p-ok-text) !important;
+}
+
+/* هبوط (22 17): إطار + تعبئة + أيقونة حمراء متطابقة */
+header #openProgressBtn:has(polyline[points*="22 17"]),
+.topbar #openProgressBtn:has(polyline[points*="22 17"]),
+#appHeader #openProgressBtn:has(polyline[points*="22 17"]),
+header button.p-hdr-stats-btn:has(polyline[points*="22 17"]),
+.topbar button.p-hdr-stats-btn:has(polyline[points*="22 17"]),
+#appHeader button.p-hdr-stats-btn:has(polyline[points*="22 17"]),
+header button.p-hdr-stats-btn.is-trend-down:not(:has(polyline[points*="22 7"])):not(:has(polyline[points*="15 7"])) {
+  background: var(--p-bad-soft) !important;
+  border: 1px solid var(--p-bad) !important;
+  border-color: var(--p-bad) !important;
+  color: var(--p-bad-text) !important;
+}
+header #openProgressBtn:has(polyline[points*="22 17"]) svg,
+.topbar #openProgressBtn:has(polyline[points*="22 17"]) svg,
+#appHeader #openProgressBtn:has(polyline[points*="22 17"]) svg,
+header button.p-hdr-stats-btn:has(polyline[points*="22 17"]) svg,
+header button.p-hdr-stats-btn.is-trend-down:not(:has(polyline[points*="22 7"])):not(:has(polyline[points*="15 7"])) svg {
+  color: var(--p-bad-text) !important;
+  stroke: var(--p-bad-text) !important;
+}
+
+/* 2) إلغاء الأزرار البيضاء الفاقعة في الوضع الداكن مع :where() حتى لا تطغى على الأزرار النشطة */
+html:not([data-theme="light"]) #lessonView button:not(:where(.p-rate-dot-btn, [class*="dot"], [data-rating], [data-rate], [data-filter], [data-rating-filter], :empty, .is-ok, .is-bad, .b2-self-ok, .b2-self-bad, .p-audio-smart-btn)),
+html:not([data-theme="light"]) #listenView button:not(:where(.p-rate-dot-btn, [class*="dot"], .is-ok, .is-bad)),
+html:not([data-theme="light"]) #collectionView button:not(:where(.p-rate-dot-btn, [class*="dot"], [data-rating], [data-rate], [data-filter], :empty, .is-ok, .is-bad)),
+html:not([data-theme="light"]) .mini-player button,
+html:not([data-theme="light"]) .audio-player-bar button {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: none !important;
+}
+
+/* تمييز الأزرار النشطة والأساسية بلون التمييز المختار (var(--secondary)) */
+html:not([data-theme="light"]) #lessonView #pCleanQuizBtn,
+html:not([data-theme="light"]) #lessonView button.p-primary-soft,
+html:not([data-theme="light"]) #lessonView button.active,
+html:not([data-theme="light"]) #lessonView button.is-active,
+html:not([data-theme="light"]) #lessonView button[aria-selected="true"],
+html:not([data-theme="light"]) #lessonView .lesson-tabs button.is-active,
+html:not([data-theme="light"]) #lessonView .lesson-tabs button.active,
+html:not([data-theme="light"]) #lessonView .lesson-tabs button[aria-selected="true"],
+html:not([data-theme="light"]) #lessonView .tab-btn.active,
+html:not([data-theme="light"]) #lessonView .filter-btn.active,
+html:not([data-theme="light"]) #lessonView .chip.active,
+html:not([data-theme="light"]) #lessonView .pill.active,
+html:not([data-theme="light"]) #lessonView .mode-btn.active,
+html:not([data-theme="light"]) #lessonView .p-unified-filter button.is-active,
+html:not([data-theme="light"]) #lessonView .filter-pill.is-active,
+html:not([data-theme="light"]) #lessonView .filter-pill.active,
+html:not([data-theme="light"]) #lessonView .filter-pill[aria-pressed="true"],
+html:not([data-theme="light"]) #listenView button.active,
+html:not([data-theme="light"]) #listenView button.primary:not(.danger),
+html:not([data-theme="light"]) #listenView button.accent:not(.danger),
+html:not([data-theme="light"]) #listenView button[aria-pressed="true"]:not(.danger) {
+  background: var(--p-accent-soft) !important;
+  color: var(--p-accent-text) !important;
+  border-color: var(--p-accent-ring) !important;
+}
+
+/* تحييد الأحمر في أزرار الإيقاف والتصفير والميني بلاير (يبقى الأحمر للخطأ والسهم النازل فقط) */
+#lessonView button.danger:not(.p-danger-btn),
+#listenView button.danger:not(.is-ok):not(.is-bad),
+.mini-player button.danger,
+.audio-player-bar button.danger,
+.mini-player button[aria-label*="Close"],
+.mini-player button[aria-label*="إغلاق"] {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-color: var(--border-strong) !important;
+}
+#lessonView button.danger:not(.p-danger-btn):hover,
+#listenView button.danger:not(.is-ok):not(.is-bad):hover,
+.mini-player button.danger:hover,
+.audio-player-bar button.danger:hover {
+  background: var(--surface-3) !important;
+  border-color: var(--p-accent-ring) !important;
+}
+
+/* 3) تنسيق مربعات الاختيار (checkbox) في الوضعين الداكن والفاتح بدل المربع الأبيض الساطع */
+input[type="checkbox"]:not(.sr-only) {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-2);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+  margin: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+input[type="checkbox"]:not(.sr-only)::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  transform: scale(0);
+  transition: transform 0.12s ease-in-out;
+  box-shadow: inset 1em 1em var(--secondary-fg, #ffffff);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+input[type="checkbox"]:not(.sr-only):checked {
+  background: var(--p-accent);
+  border-color: var(--p-accent);
+}
+input[type="checkbox"]:not(.sr-only):checked::before {
+  transform: scale(1);
+}
+input[type="checkbox"]:not(.sr-only):focus-visible {
+  outline: 2px solid var(--p-accent-ring);
+  outline-offset: 2px;
+}
+
+/* 4) تثبيت نافذة الصوت وزر الإغلاق (×) + محاذاة أعمدة الوضع المضغوط */
+#audioModal[hidden],
+.p-audio-overlay-fix[hidden] {
+  display: none !important;
+}
+#audioModal:not([hidden]) .p-audio-head-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+}
+#audioModal:not([hidden]) #closeAudioModalBtn {
+  position: relative;
+  z-index: 60;
+  pointer-events: auto;
+}
+body.p-compact-mode .words-list.is-compact .word-card.p-cg-ready,
+body.p-compact-mode .word-card.p-cg-ready {
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* === END v15 === */
