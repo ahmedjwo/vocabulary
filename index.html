@@ -86,21 +86,25 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="secondary small-btn hide-mobile" id="openCmdBtn" title="Ctrl+K" aria-label="Command Palette">Ctrl+K</button>
+        <button type="button" class="secondary small-btn hide-mobile" id="openCmdBtn" title="Ctrl+K" aria-label="Command Palette"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
         <button type="button" class="secondary icon-only progress-header-btn trend-neutral" id="openProgressBtn" title="التقدم والإحصائيات" aria-label="Progress">
           <svg id="progressTrendIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="15 7 20 12 15 17"/></svg>
         </button>
-        <button type="button" class="secondary icon-only" id="openAudioBtn" title="الصوت" aria-label="Audio Hub">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        </button>
-        <button type="button" class="secondary icon-only" id="openSettingsBtn" title="الإعدادات" aria-label="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-        <button type="button" class="secondary icon-only" id="themeToggleBtn" title="تغيير الثيم" aria-label="Toggle theme">
-          <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-        <button type="button" class="secondary small-btn" id="langToggleBtn">EN</button>
+        <div class="header-tools-wrap" style="position:relative;display:inline-flex;">
+  <button type="button" class="secondary icon-only" id="headerToolsBtn" title="Tools" aria-label="Tools" aria-expanded="false">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <div id="headerToolsMenu" class="header-tools-menu" hidden>
+    <button type="button" class="secondary small-btn" data-tool-proxy="langToggleBtn" id="menuLangBtn">EN</button>
+    <button type="button" class="secondary small-btn" data-tool-proxy="themeToggleBtn" id="menuThemeBtn">Theme</button>
+    <button type="button" class="secondary small-btn" data-tool-proxy="openAudioBtn" id="menuAudioBtn">Audio</button>
+    <button type="button" class="secondary small-btn" data-tool-proxy="openSettingsBtn" id="menuSettingsBtn">Settings</button>
+  </div>
+</div>
+<button type="button" class="secondary icon-only" id="openAudioBtn" title="?????" aria-label="Audio Hub" hidden></button>
+<button type="button" class="secondary icon-only" id="openSettingsBtn" title="?????????" aria-label="Settings" hidden></button>
+<button type="button" class="secondary icon-only" id="themeToggleBtn" title="????? ?????" aria-label="Toggle theme" hidden><svg id="themeIconSun" viewBox="0 0 24 24" hidden></svg><svg id="themeIconMoon" viewBox="0 0 24 24" hidden></svg></button>
+<button type="button" class="secondary small-btn" id="langToggleBtn" hidden>EN</button>
         <button type="button" class="secondary small-btn account-btn" id="openSyncBtn" aria-label="Account">
           <span class="avatar-dot" id="headerAvatarText">U</span>
           <span class="account-label" data-i18n="account">الحساب</span>
