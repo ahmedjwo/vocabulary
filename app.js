@@ -723,12 +723,14 @@
       "?????": "Mastered"
     };
     document.querySelectorAll("option").forEach((el) => {
+      if (el.hasAttribute("data-i18n")) return;
       const k = (el.dataset.arOrig || el.textContent || "").trim();
       if (!el.dataset.arOrig && /[\u0600-\u06FF]/.test(k)) el.dataset.arOrig = k;
       if (!isAr && optMap && optMap[el.dataset.arOrig]) el.textContent = optMap[el.dataset.arOrig];
       else if (isAr && el.dataset.arOrig) el.textContent = el.dataset.arOrig;
     });
     document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach((el) => {
+      if (el.hasAttribute("data-i18n-ph")) return;
       const ph = el.dataset.arPh || el.getAttribute("placeholder") || "";
       if (!el.dataset.arPh && /[\u0600-\u06FF]/.test(ph)) el.dataset.arPh = ph;
       if (!isAr && phMap && phMap[el.dataset.arPh]) el.setAttribute("placeholder", phMap[el.dataset.arPh]);
@@ -742,7 +744,7 @@
     });
     if (textMap) {
       document.querySelectorAll("body *").forEach((el) => {
-        if (el.children.length > 0) return;
+        if (el.children.length > 0 || el.hasAttribute("data-i18n")) return;
         const raw = el.dataset.arText || (el.textContent || "").trim();
         if (!el.dataset.arText && /[\u0600-\u06FF]/.test(raw) && textMap[raw]) el.dataset.arText = raw;
         if (!isAr && el.dataset.arText && textMap[el.dataset.arText]) el.textContent = textMap[el.dataset.arText];
