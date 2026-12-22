@@ -644,6 +644,13 @@
     }
   }
 
+
+  /* I18N_SYNC_V2 */
+  const _EN_EXTRA_V2 = {"cwArPh": "Flexible / resilient under pressure", "cwTagPh": "#travel #work", "cwExampleArPh": "She is flexible under pressure.", "displayNamePh": "Display name", "cmdPh": "Type a word or command (A1, Dark, Light, SRS, Lite)...", "visPhonetic": "Phonetics", "visExample": "Example (EN)", "visExampleAr": "Example translation", "visPos": "Part of speech", "visRoot": "Root / suffix", "visMnemonic": "Mnemonic", "allTags": "All tags", "posNoun": "Noun", "posVerb": "Verb", "posAdj": "Adjective", "posAdv": "Adverb", "seqWord": "Word only", "seqWordEx": "Word, pause, then example", "sleepOff": "Timer off", "sleep10": "10 minutes", "sleep15": "15 minutes", "sleep30": "30 minutes", "accentAll": "All", "accentUS": "American (US)", "accentUK": "British (UK)", "accentAllEn": "All English", "perfFull": "Full (all animations & effects)", "perfBalanced": "Balanced (light transitions, no blur)", "perfLite": "Lite (no effects or animations)", "goal10": "10 words / day", "goal20": "20 words / day", "goal50": "50 words / day", "fontSm": "Small", "fontMd": "Medium", "fontLg": "Large", "exportAllAnki": "Export Bookmarks (Anki CSV)"};
+  if (typeof I18N === "object" && I18N.en) {
+    Object.assign(I18N.en, _EN_EXTRA_V2);
+  }
+
   function t(key) {
     const pack = I18N[state.lang] || I18N.ar;
     return pack[key] || I18N.ar[key] || key;
@@ -745,10 +752,13 @@
     if (textMap) {
       document.querySelectorAll("body *").forEach((el) => {
         if (el.children.length > 0 || el.hasAttribute("data-i18n")) return;
-        const raw = el.dataset.arText || (el.textContent || "").trim();
-        if (!el.dataset.arText && /[\u0600-\u06FF]/.test(raw) && textMap[raw]) el.dataset.arText = raw;
-        if (!isAr && el.dataset.arText && textMap[el.dataset.arText]) el.textContent = textMap[el.dataset.arText];
-        else if (isAr && el.dataset.arText) el.textContent = el.dataset.arText;
+        const raw = (el.textContent || "").trim();
+        if (isAr) {
+          if (el.dataset.arText) el.textContent = el.dataset.arText;
+        } else if (textMap && textMap[raw]) {
+          if (!el.dataset.arText) el.dataset.arText = raw;
+          el.textContent = textMap[raw];
+        }
       });
     }
   }
