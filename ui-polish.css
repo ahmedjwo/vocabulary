@@ -2472,3 +2472,18 @@ body.p-compact-mode .word-card.p-cg-ready {
 }
 
 /* === END v15 === */
+/* HERO_CARD_EQUAL_HEIGHT_V1 */
+.hero-grid, .hero-cards, .home-hero-grid {
+  display: grid;
+  align-items: stretch;
+}
+.hero-grid > *, .hero-cards > *, .home-hero-grid > * {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.hero-grid > * > :last-child,
+.hero-cards > * > :last-child,
+.home-hero-grid > * > :last-child {
+  margin-top: auto;
+}
