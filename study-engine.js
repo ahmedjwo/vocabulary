@@ -1633,7 +1633,7 @@
 
   function openMethodsManager() {
     var prefs = loadPrefs(), activeSkill = "reading";
-    var modal = createModal("b2MethodsModal", t("إدارة المهارات وطرق الأسئلة (40)", "Manage Skills & 40 Methods"));
+    var modal = createModal("b2MethodsModal", t("??? ??????", "Question Methods"));
     var warnEl = el("div", { class: "b2-mute-banner", hidden: "hidden" });
     var muteBanner = el("div", { class: "b2-mute-banner", hidden: "hidden" });
     var presetWrap = el("div", { class: "b2-presets" });
