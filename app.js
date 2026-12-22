@@ -1434,18 +1434,7 @@
     const today = todayStr(0);
     let ids = state.dailyFiveDate === today ? state.dailyFiveIds.filter((id) => Boolean(wordMap[id])) : [];
     if (ids.length < 5) {
-      let pool = allWordsFlat.filter((w) => {
-        const lk = w.levelId && w.lessonId ? getLessonKey(w.levelId, w.lessonId) : "";
-        return (lk && state.completedLessons && state.completedLessons[lk]) ||
-               (state.ratings && state.ratings[w.id]) ||
-               (state.srs && state.srs[w.id]);
-      });
-      if (pool.length < 5) {
-        const firstLesson = allWordsFlat.slice(0, Math.min(allWordsFlat.length, 30));
-        const seen = new Set(pool.map((w) => w.id));
-        firstLesson.forEach((w) => { if (!seen.has(w.id)) pool.push(w); });
-      }
-      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
+      const shuffled = [...allWordsFlat].sort(() => Math.random() - 0.5).slice(0, 5);
       ids = shuffled.map((w) => w.id);
       state.dailyFiveDate = today;
       state.dailyFiveIds = ids;
@@ -3142,21 +3131,7 @@
     $("resetLessonBtn").addEventListener("click", () => {
       if (!currentLevelId || !currentLessonId) return;
       delete state.completedLessons[getLessonKey(currentLevelId, currentLessonId)];
-      currentLessonWords.forEach((w) => {
-        delete state.ratings[w.id];
-        delete state.srs[w.id];
-        if (state.mistakes) delete state.mistakes[w.id];
-      });
-      try {
-        const rawStats = localStorage.getItem("vocab_word_stats_v1");
-        if (rawStats) {
-          const stats = JSON.parse(rawStats);
-          if (stats && typeof stats === "object") {
-            currentLessonWords.forEach((w) => { delete stats[w.id]; });
-            localStorage.setItem("vocab_word_stats_v1", JSON.stringify(stats));
-          }
-        }
-      } catch (e) {}
+      currentLessonWords.forEach((w) => { delete state.ratings[w.id]; delete state.srs[w.id]; });
       saveState();
       updateLessonStrengthBadge();
       renderLessonWords();
