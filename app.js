@@ -3142,21 +3142,7 @@
     $("resetLessonBtn").addEventListener("click", () => {
       if (!currentLevelId || !currentLessonId) return;
       delete state.completedLessons[getLessonKey(currentLevelId, currentLessonId)];
-      currentLessonWords.forEach((w) => {
-        delete state.ratings[w.id];
-        delete state.srs[w.id];
-        if (state.mistakes) delete state.mistakes[w.id];
-      });
-      try {
-        const rawStats = localStorage.getItem("vocab_word_stats_v1");
-        if (rawStats) {
-          const stats = JSON.parse(rawStats);
-          if (stats && typeof stats === "object") {
-            currentLessonWords.forEach((w) => { delete stats[w.id]; });
-            localStorage.setItem("vocab_word_stats_v1", JSON.stringify(stats));
-          }
-        }
-      } catch (e) {}
+      currentLessonWords.forEach((w) => { delete state.ratings[w.id]; delete state.srs[w.id]; });
       saveState();
       updateLessonStrengthBadge();
       renderLessonWords();
