@@ -651,6 +651,12 @@
     Object.assign(I18N.en, _EN_EXTRA_V2);
   }
 
+
+  /* I18N_SYNC_V3 */
+  if (typeof I18N === "object" && I18N.en) {
+    Object.assign(I18N.en, {"cwArPh": "Flexible / resilient under pressure", "cwTagPh": "#travel #work", "cwExampleArPh": "She is flexible under pressure.", "displayNamePh": "Display name", "cmdPh": "Type a word or command (A1, Dark, Light, SRS, Lite)...", "visPhonetic": "Phonetics", "visExample": "Example (EN)", "visExampleAr": "Example translation", "visPos": "Part of speech", "visRoot": "Root / suffix", "visMnemonic": "Mnemonic", "allTags": "All tags", "posNoun": "Noun", "posVerb": "Verb", "posAdj": "Adjective", "posAdv": "Adverb", "seqWord": "Word only", "seqWordEx": "Word, pause, then example", "sleepOff": "Timer off", "sleep10": "10 minutes", "sleep15": "15 minutes", "sleep30": "30 minutes", "accentAll": "All", "accentUS": "American (US)", "accentUK": "British (UK)", "accentAllEn": "All English", "perfFull": "Full (all animations & effects)", "perfBalanced": "Balanced (light transitions, no blur)", "perfLite": "Lite (no effects or animations)", "goal10": "10 words / day", "goal20": "20 words / day", "goal50": "50 words / day", "fontSm": "Small", "fontMd": "Medium", "fontLg": "Large", "exportAllAnki": "Export Bookmarks (Anki CSV)"});
+  }
+
   function t(key) {
     const pack = I18N[state.lang] || I18N.ar;
     return pack[key] || I18N.ar[key] || key;
@@ -707,10 +713,14 @@
     };
     const textMap = isAr ? null : {
       "????? ??????? ????????? ? ????? ????????": "Offline ? cached data will appear",
+      "????? ??????? ????????? ? ????? ???????? ????????": "Offline ? cached data will appear",
       "??????! ???? ??? ???? ?????? ?????? ?????": "Welcome! Focus on your daily goal in short steps",
       "?????": "Close",
-      "???????? ??????? ??? ?????": "Silent review before sleep",
-      "????? ??? ??????? ???? ????? ???? ??????": "Review the words you missed",
+      "???????? ??????? ??? ?????": "Quiet Bedtime Review",
+      "????? ??? ??????? ???? ????? ???? ??????? ?????": "Review the exact words you missed calmly",
+      "????? ??? ??????? ???? ????? ???? ??????": "Review the exact words you missed calmly",
+      "???? ????": "Clean record",
+      "???? ???????? ?? ??? ?????.": "Click to continue where you left off.",
       "?? ???????": "All words",
       "?????? / ??? ????????": "Hard / unstudied",
       "????? (A1)": "Beginner (A1)",
@@ -721,7 +731,7 @@
       "????? (C2)": "Mastery (C2)",
       "??? ??????": "Question modes",
       "?????? ??????": "Auto-listen",
-      "?????? ?????": "Silent review",
+      "?????? ?????": "Quiet Review",
       "???? ????? (10)": "Start quiz (10)",
       "??? ???": "Smart shuffle",
       "????? ?????": "Select words",
@@ -729,38 +739,49 @@
       "??????": "Medium",
       "?????": "Mastered"
     };
+
     document.querySelectorAll("option").forEach((el) => {
       if (el.hasAttribute("data-i18n")) return;
-      const k = (el.dataset.arOrig || el.textContent || "").trim();
-      if (!el.dataset.arOrig && /[\u0600-\u06FF]/.test(k)) el.dataset.arOrig = k;
-      if (!isAr && optMap && optMap[el.dataset.arOrig]) el.textContent = optMap[el.dataset.arOrig];
-      else if (isAr && el.dataset.arOrig) el.textContent = el.dataset.arOrig;
+      const raw = (el.textContent || "").trim();
+      if (isAr) {
+        if (el.dataset.arOrig) el.textContent = el.dataset.arOrig;
+      } else if (optMap && optMap[raw]) {
+        if (!el.dataset.arOrig) el.dataset.arOrig = raw;
+        el.textContent = optMap[raw];
+      }
     });
+
     document.querySelectorAll("input[placeholder], textarea[placeholder]").forEach((el) => {
       if (el.hasAttribute("data-i18n-ph")) return;
-      const ph = el.dataset.arPh || el.getAttribute("placeholder") || "";
-      if (!el.dataset.arPh && /[\u0600-\u06FF]/.test(ph)) el.dataset.arPh = ph;
-      if (!isAr && phMap && phMap[el.dataset.arPh]) el.setAttribute("placeholder", phMap[el.dataset.arPh]);
-      else if (isAr && el.dataset.arPh) el.setAttribute("placeholder", el.dataset.arPh);
+      const raw = el.getAttribute("placeholder") || "";
+      if (isAr) {
+        if (el.dataset.arPh) el.setAttribute("placeholder", el.dataset.arPh);
+      } else if (phMap && phMap[raw]) {
+        if (!el.dataset.arPh) el.dataset.arPh = raw;
+        el.setAttribute("placeholder", phMap[raw]);
+      }
     });
+
     document.querySelectorAll("[title]").forEach((el) => {
-      const ti = el.dataset.arTitle || el.getAttribute("title") || "";
-      if (!el.dataset.arTitle && /[\u0600-\u06FF]/.test(ti)) el.dataset.arTitle = ti;
-      if (!isAr && titleMap && titleMap[el.dataset.arTitle]) el.setAttribute("title", titleMap[el.dataset.arTitle]);
-      else if (isAr && el.dataset.arTitle) el.setAttribute("title", el.dataset.arTitle);
+      const raw = el.getAttribute("title") || "";
+      if (isAr) {
+        if (el.dataset.arTitle) el.setAttribute("title", el.dataset.arTitle);
+      } else if (titleMap && titleMap[raw]) {
+        if (!el.dataset.arTitle) el.dataset.arTitle = raw;
+        el.setAttribute("title", titleMap[raw]);
+      }
     });
-    if (textMap) {
-      document.querySelectorAll("body *").forEach((el) => {
-        if (el.children.length > 0 || el.hasAttribute("data-i18n")) return;
-        const raw = (el.textContent || "").trim();
-        if (isAr) {
-          if (el.dataset.arText) el.textContent = el.dataset.arText;
-        } else if (textMap && textMap[raw]) {
-          if (!el.dataset.arText) el.dataset.arText = raw;
-          el.textContent = textMap[raw];
-        }
-      });
-    }
+
+    document.querySelectorAll("body *").forEach((el) => {
+      if (el.children.length > 0 || el.hasAttribute("data-i18n")) return;
+      const raw = (el.textContent || "").trim();
+      if (isAr) {
+        if (el.dataset.arText) el.textContent = el.dataset.arText;
+      } else if (textMap && textMap[raw]) {
+        if (!el.dataset.arText) el.dataset.arText = raw;
+        el.textContent = textMap[raw];
+      }
+    });
   }
 
   function applyI18n() {
