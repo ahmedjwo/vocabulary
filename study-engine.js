@@ -1633,7 +1633,7 @@
 
   function openMethodsManager() {
     var prefs = loadPrefs(), activeSkill = "reading";
-    var modal = createModal("b2MethodsModal", t("??? ??????", "Question Methods"));
+    var modal = createModal("b2MethodsModal", t("طرق السؤال", "Question Methods"));
     var warnEl = el("div", { class: "b2-mute-banner", hidden: "hidden" });
     var muteBanner = el("div", { class: "b2-mute-banner", hidden: "hidden" });
     var presetWrap = el("div", { class: "b2-presets" });
@@ -2358,7 +2358,7 @@
   function mountLevelHeader() {
     var lv = document.getElementById("levelView"); if (!lv || document.getElementById("b2LevelBar")) return;
     var bar = el("div", { id: "b2LevelBar", class: "b2-toolbar" });
-    var b1 = el("button", { type: "button", class: "secondary b2-tb-btn" }); b1.appendChild(icon("sliders", 16)); b1.appendChild(el("span", null, t("المهارات (40)", "Skills (40)"))); b1.addEventListener("click", openMethodsManager);
+    var b1 = el("button", { type: "button", class: "secondary b2-tb-btn" }); b1.appendChild(icon("sliders", 16)); b1.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); b1.addEventListener("click", openMethodsManager);
     var b2 = el("button", { type: "button", class: "secondary b2-tb-btn" }); b2.appendChild(icon("headphones", 16)); b2.appendChild(el("span", null, t("استماع تلقائي", "Auto Audio"))); b2.addEventListener("click", function () { openSmartReview(null); });
     var bQuiet = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review")); bQuiet.addEventListener("click", function () { openQuietReview(getLevelPool()); });
     bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(bQuiet);
@@ -2372,7 +2372,7 @@
     var bStart = el("button", { type: "button", class: "b2-primary-btn b2-tb-btn" }); bStart.appendChild(icon("play", 15)); bStart.appendChild(el("span", { id: "b2StartQuizLabel" }, "")); bStart.addEventListener("click", function () { openCountLaunchModal(null, t("تدريب الدرس (اختر العدد)", "Lesson Practice"), false); });
     var bSmart = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("خلط ذكي", "Smart Shuffle")); bSmart.addEventListener("click", function () { openCountLaunchModal(null, t("خلط ذكي (الأصعب أولاً)", "Smart Shuffle"), true); });
     var bPick = el("button", { type: "button", class: "secondary b2-tb-btn" }); bPick.appendChild(icon("list", 15)); bPick.appendChild(el("span", null, t("تحديد كلمات", "Select Words"))); bPick.addEventListener("click", openWordPicker);
-    var bMeth = el("button", { type: "button", class: "secondary b2-tb-btn" }); bMeth.appendChild(icon("sliders", 15)); bMeth.appendChild(el("span", null, t("المهارات (40)", "Skills (40)"))); bMeth.addEventListener("click", openMethodsManager);
+    var bMeth = el("button", { type: "button", class: "secondary b2-tb-btn" }); bMeth.appendChild(icon("sliders", 15)); bMeth.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); bMeth.addEventListener("click", openMethodsManager);
     var bAudio = el("button", { type: "button", class: "secondary b2-tb-btn" }); bAudio.appendChild(icon("headphones", 15)); bAudio.appendChild(el("span", null, t("استماع تلقائي", "Auto Audio"))); bAudio.addEventListener("click", function () { var words = getLessonWords(); var sel = selectedByLesson[lessonKey()] || []; var pick = sel.length ? words.filter(function (w) { return sel.indexOf(Q.ensureId(w)) !== -1; }) : []; openSmartReview(pick.length ? pick : words); });
     var bQuiet = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review")); bQuiet.addEventListener("click", function () { openQuietReview(getLessonWords()); });
     bar.appendChild(bStart); bar.appendChild(bSmart); bar.appendChild(bPick); bar.appendChild(bMeth); bar.appendChild(bAudio); bar.appendChild(bQuiet);
@@ -2386,7 +2386,7 @@
     if (document.getElementById("b2SettingsMethodsBtn")) return;
     var anchor = document.getElementById("b1AdvancedColorsWrap") || document.getElementById("dailyGoalSelect");
     if (!anchor || !anchor.parentElement) return;
-    var btn = el("button", { type: "button", id: "b2SettingsMethodsBtn", class: "secondary b2-settings-btn" }); btn.appendChild(icon("sliders", 16)); btn.appendChild(el("span", null, t("إدارة المهارات وطرق الأسئلة (40 طريقة)", "Manage Skills & 40 Methods"))); btn.addEventListener("click", openMethodsManager);
+    var btn = el("button", { type: "button", id: "b2SettingsMethodsBtn", class: "secondary b2-settings-btn" }); btn.appendChild(icon("sliders", 16)); btn.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); btn.addEventListener("click", openMethodsManager);
     anchor.parentElement.insertBefore(btn, anchor);
     var pBtn = el("button", { type: "button", id: "b2RetakePlacementBtn", class: "secondary b2-settings-btn" }); pBtn.appendChild(icon("play", 15)); pBtn.appendChild(el("span", null, t("إعادة اختبار تحديد المستوى (18 سؤالاً)", "Retake Placement Test (18)"))); pBtn.addEventListener("click", function () { openPlacementTest(false); });
     anchor.parentElement.insertBefore(pBtn, btn.nextSibling);
