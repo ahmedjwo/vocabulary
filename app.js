@@ -1434,7 +1434,18 @@
     const today = todayStr(0);
     let ids = state.dailyFiveDate === today ? state.dailyFiveIds.filter((id) => Boolean(wordMap[id])) : [];
     if (ids.length < 5) {
-      const shuffled = [...allWordsFlat].sort(() => Math.random() - 0.5).slice(0, 5);
+      let pool = allWordsFlat.filter((w) => {
+        const lk = w.levelId && w.lessonId ? getLessonKey(w.levelId, w.lessonId) : "";
+        return (lk && state.completedLessons && state.completedLessons[lk]) ||
+               (state.ratings && state.ratings[w.id]) ||
+               (state.srs && state.srs[w.id]);
+      });
+      if (pool.length < 5) {
+        const firstLesson = allWordsFlat.slice(0, Math.min(allWordsFlat.length, 30));
+        const seen = new Set(pool.map((w) => w.id));
+        firstLesson.forEach((w) => { if (!seen.has(w.id)) pool.push(w); });
+      }
+      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
       ids = shuffled.map((w) => w.id);
       state.dailyFiveDate = today;
       state.dailyFiveIds = ids;
