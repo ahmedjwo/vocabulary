@@ -2474,12 +2474,15 @@ body.p-compact-mode .word-card.p-cg-ready {
 /* === END v15 === */
 
 /* HERO_CARD_EQUAL_HEIGHT_V1 */
-.p-hero-pair {
-  display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  grid-auto-rows: 1fr !important;
-  gap: 16px !important;
-  align-items: stretch !important;
+@media (min-width: 821px) {
+  .p-hero-pair {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    grid-auto-flow: column !important;
+    gap: 16px !important;
+    align-items: stretch !important;
+  }
 }
 .p-hero-pair > .p-hero-slot,
 .p-hero-pair > * {
@@ -2503,8 +2506,9 @@ body.p-compact-mode .word-card.p-cg-ready {
 }
 @media (max-width: 820px) {
   .p-hero-pair {
-    grid-template-columns: 1fr !important;
-    grid-auto-rows: auto !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
   }
   .p-hero-pair > .p-hero-slot,
   .p-hero-pair > *,
