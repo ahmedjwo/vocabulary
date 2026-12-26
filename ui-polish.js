@@ -307,7 +307,7 @@
         var saved = getSavedSpeed();
         if (saved !== null && utter && typeof utter === "object") {
           var lang = String(utter.lang || "").toLowerCase();
-          if (lang.indexOf("ar") !== 0 && !utter.__pBypassSpeed) {
+          if (lang.indexOf("ar") !== 0 && !utter.__pBypassSpeed && Math.abs((Number(utter.rate) || 1) - 1) < 0.001) {
             utter.rate = saved;
           }
         }
@@ -1025,7 +1025,7 @@
       var visibleKids = kids.filter(function (k) { return !k.classList.contains("p-clean-hidden") && !k.hidden; });
       var hadHidden = kids.some(function (k) { return k.classList.contains("p-clean-hidden") || k.hidden; });
       if (visibleKids.length === 0 && hadHidden && !hasSearchInput(box) && !(box.textContent || "").trim()) box.classList.add("p-clean-hidden");
-      else if (visibleKids.length === 1 && hadHidden && getComputedStyle(box).display === "grid") {
+      else if (visibleKids.length === 1 && (hadHidden || box.classList.contains("two-col")) && getComputedStyle(box).display === "grid") {
         box.classList.add("p-collapse-grid");
         visibleKids[0].classList.add("p-hero-single");
       }
@@ -1036,12 +1036,15 @@
     var home = findHomeRoot();
     if (!home) return;
     var hideTargets = [
-      "إكمال التعلّم", "إكمال التعلم", "كمل من اخر درس", "كمل من آخر درس",
       "ملخص آخر 7 أيام", "خريطة النشاط (30 يوم)", "دقة الاختبارات وأكثر الكلمات خطأ",
       "اختبار سريع", "تحدي السرعة (5ث)"
     ];
     Array.prototype.slice.call(home.querySelectorAll("section, .card, .panel, .quick-quiz-bar")).forEach(function (el) {
       if (el.id === "levelsGrid" || el.id === "pHeroPair" || el.id === "pHomeQuickTools" || el.id === "pWelcomeBanner" || el.id === "pGoalBanner") return;
+      if (el.classList.contains("collections-card") || el.querySelector(".collections-card, #reviewQueueBtn, #quickAccessIntro")) {
+        el.classList.remove("p-clean-hidden");
+        return;
+      }
       if (el.querySelector("#levelsGrid") || el.querySelector("#lessonsGrid") || hasSearchInput(el)) return;
       if (protectedNodes && protectedNodes.some(function (pn) { return pn && (pn === el || el.contains(pn) || pn.contains(el)); })) return;
       var txt = (el.textContent || "").trim();
@@ -1167,7 +1170,13 @@
         slotWotd.appendChild(wotdCard);
         if (oldWP && oldWP !== home && oldWP !== pair) {
           var remW = Array.prototype.slice.call(oldWP.children).filter(function (c) { return !c.classList.contains("p-clean-hidden") && !c.hidden && (c.textContent || "").trim() !== ""; });
-          if (remW.length === 0) oldWP.classList.add("p-clean-hidden");
+          if (remW.length === 0) {
+            oldWP.classList.add("p-clean-hidden");
+          } else if (remW.length === 1) {
+            oldWP.classList.remove("p-clean-hidden");
+            oldWP.classList.add("p-collapse-grid");
+            remW[0].classList.add("p-hero-single");
+          }
         }
       }
       if (dailyCard && dailyCard.parentElement !== slotDaily) {

@@ -511,6 +511,10 @@ main > div {
   margin: 0;
 }
 
+.two-col.p-collapse-grid {
+  margin-bottom: var(--p-gap);
+}
+
 .p-hero-slot [class*="daily"] .words,
 .p-hero-slot .daily-words,
 .p-hero-slot .quick-words,

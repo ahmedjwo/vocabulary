@@ -10,14 +10,13 @@
   const MAX_LOG = 60;
 
   let client = null;
-  let lastActionAt = 0;
 
   function initClient() {
     if (client) return client;
     try {
       const cfg = window.SUPABASE_CONFIG || {};
-      const url = cfg.url || window.SUPABASE_URL || "";
-      const key = cfg.anonKey || window.SUPABASE_ANON_KEY || "";
+      const url = String(cfg.url || window.SUPABASE_URL || "").trim();
+      const key = String(cfg.anonKey || window.SUPABASE_ANON_KEY || "").trim();
       if (window.supabase && typeof window.supabase.createClient === "function" && url && key) {
         client = window.supabase.createClient(url, key, {
           auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -29,43 +28,99 @@
     return client;
   }
 
-  function rateLimitOk(cooldownMs) {
+  const lastActionByKey = {};
+
+  function rateLimitOk(cooldownMs, actionKey) {
+    const k = actionKey || "default";
     const now = Date.now();
-    if (now - lastActionAt < (cooldownMs || 800)) return false;
-    lastActionAt = now;
+    if (now - (lastActionByKey[k] || 0) < (cooldownMs || 800)) return false;
+    lastActionByKey[k] = now;
     return true;
+  }
+
+  function redirectUrl() {
+    try {
+      if (window.location && window.location.origin && window.location.origin !== "null") {
+        return window.location.origin + window.location.pathname;
+      }
+    } catch (_) {}
+    return "";
   }
 
   function toEmail(identity) {
     const s = String(identity || "").trim();
     if (!s) return "";
-    return s.includes("@") ? s.toLowerCase() : (s.toLowerCase().replace(/[^a-z0-9._-]/g, "") + "@vocab.app");
+    if (s.includes("@")) return s.toLowerCase();
+    const local = s.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+    return local ? local + "@vocab.app" : "";
+  }
+
+  // Unified shape for LOG_KEY: { events: [...], daily: { "YYYY-MM-DD": number } }
+  // Migrates legacy Array (events only) and legacy flat date map (daily only).
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  function normalizeActivityStore(parsed) {
+    const out = { events: [], daily: {} };
+    if (!parsed || typeof parsed !== "object") return out;
+    function mergeDay(k, v) {
+      const n = Number(v);
+      if (DATE_RE.test(k) && isFinite(n) && n > 0) out.daily[k] = Math.max(out.daily[k] || 0, n);
+    }
+    if (Array.isArray(parsed)) {
+      out.events = parsed.filter((item) => item && typeof item === "object");
+      return out;
+    }
+    if (Array.isArray(parsed.events)) {
+      out.events = parsed.events.filter((item) => item && typeof item === "object");
+    }
+    if (parsed.daily && typeof parsed.daily === "object" && !Array.isArray(parsed.daily)) {
+      Object.keys(parsed.daily).forEach((k) => mergeDay(k, parsed.daily[k]));
+    }
+    Object.keys(parsed).forEach((k) => mergeDay(k, parsed[k]));
+    return out;
+  }
+
+  function readActivityStore() {
+    try {
+      const raw = localStorage.getItem(LOG_KEY);
+      return normalizeActivityStore(raw ? JSON.parse(raw) : null);
+    } catch (_) {
+      return { events: [], daily: {} };
+    }
+  }
+
+  function writeActivityStore(store) {
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify({ events: store.events, daily: store.daily }));
+    } catch (_) {}
   }
 
   function logActivity(action, detail) {
     try {
-      const list = getActivityLog();
-      list.unshift({
+      const store = readActivityStore();
+      store.events.unshift({
         time: new Date().toISOString(),
         action: String(action || "event"),
         detail: String(detail || "")
       });
-      localStorage.setItem(LOG_KEY, JSON.stringify(list.slice(0, MAX_LOG)));
+      store.events = store.events.slice(0, MAX_LOG);
+      writeActivityStore(store);
     } catch (_) {}
   }
 
   function getActivityLog() {
-    try {
-      const raw = localStorage.getItem(LOG_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) {
-      return [];
-    }
+    return readActivityStore().events;
   }
 
   function clearActivityLog() {
-    try { localStorage.removeItem(LOG_KEY); } catch (_) {}
+    try {
+      const store = readActivityStore();
+      if (Object.keys(store.daily).length > 0) {
+        writeActivityStore({ events: [], daily: store.daily });
+      } else {
+        localStorage.removeItem(LOG_KEY);
+      }
+    } catch (_) {}
   }
 
   function markSessionStart() {
@@ -77,7 +132,8 @@
   }
 
   function getSessionInfo() {
-    const start = Number(localStorage.getItem(SESSION_START_KEY) || "0");
+    let start = 0;
+    try { start = Number(localStorage.getItem(SESSION_START_KEY) || "0"); } catch (_) {}
     if (!start) return { active: false, expired: false, warning: false, remainingMs: 0 };
     const elapsed = Date.now() - start;
     const remainingMs = Math.max(0, SESSION_MAX_MS - elapsed);
@@ -107,7 +163,7 @@
   }
 
   function isGuestMode() {
-    return localStorage.getItem(GUEST_KEY) === "1";
+    try { return localStorage.getItem(GUEST_KEY) === "1"; } catch (_) { return false; }
   }
 
   async function getSession() {
@@ -122,11 +178,11 @@
   }
 
   async function signIn(identity, password) {
-    if (!rateLimitOk(900)) return { error: "يرجى الانتظار لحظة قبل المحاولة مجدداً." };
+    if (!rateLimitOk(900, "sign_in")) return { error: "يرجى الانتظار لحظة قبل المحاولة مجدداً." };
     const sb = initClient();
     if (!sb) return { error: "تعذر الاتصال بخدمة الحسابات. يمكنك المتابعة كضيف أوفلاين." };
     const email = toEmail(identity);
-    if (!email || !password) return { error: "أدخل اسم المستخدم/الإيميل وكلمة المرور." };
+    if (!email || !password) return { error: "أدخل اسم المستخدم (حروف إنجليزية وأرقام) أو الإيميل، وكلمة المرور." };
     try {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) return { error: error.message };
@@ -140,11 +196,11 @@
   }
 
   async function signUp(identity, password) {
-    if (!rateLimitOk(1200)) return { error: "يرجى الانتظار لحظة قبل المحاولة مجدداً." };
+    if (!rateLimitOk(1200, "sign_up")) return { error: "يرجى الانتظار لحظة قبل المحاولة مجدداً." };
     const sb = initClient();
     if (!sb) return { error: "تعذر الاتصال بخدمة الحسابات." };
     const email = toEmail(identity);
-    if (!email || !password || password.length < 6) {
+    if (!email || !password || String(password).length < 6) {
       return { error: "أدخل اسم مستخدم/إيميل وكلمة مرور (6 أحرف على الأقل)." };
     }
     try {
@@ -160,14 +216,15 @@
   }
 
   async function signInWithGoogle() {
-    if (!rateLimitOk(1000)) return { error: "يرجى الانتظار لحظة." };
+    if (!rateLimitOk(1000, "oauth_google")) return { error: "يرجى الانتظار لحظة." };
     const sb = initClient();
     if (!sb) return { error: "تعذر الاتصال بخدمة الحسابات." };
     try {
       markSessionStart();
+      const redirect = redirectUrl();
       const { error } = await sb.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: window.location.origin + window.location.pathname }
+        options: redirect ? { redirectTo: redirect } : {}
       });
       if (error) return { error: error.message };
       logActivity("oauth_google", "Redirect started");
@@ -178,15 +235,16 @@
   }
 
   async function sendMagicLink(email) {
-    if (!rateLimitOk(2500)) return { error: "يرجى الانتظار قبل إعادة الإرسال." };
+    if (!rateLimitOk(2500, "magic_link")) return { error: "يرجى الانتظار قبل إعادة الإرسال." };
     const sb = initClient();
     if (!sb) return { error: "تعذر الاتصال بخدمة الحسابات." };
     const e = String(email || "").trim().toLowerCase();
     if (!e || !e.includes("@")) return { error: "أدخل بريداً إلكترونياً صحيحاً." };
     try {
+      const redirect = redirectUrl();
       const { error } = await sb.auth.signInWithOtp({
         email: e,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname }
+        options: redirect ? { emailRedirectTo: redirect } : {}
       });
       if (error) return { error: error.message };
       logActivity("magic_link", e);
@@ -244,7 +302,7 @@
       const payload = { code: c, data: sanitizeObject(stateObj), updated_at: new Date().toISOString() };
       const { error } = await sb.from("sync_codes").upsert(payload, { onConflict: "code" });
       if (error) return { error: error.message };
-      localStorage.setItem(SYNC_CODE_KEY, c);
+      try { localStorage.setItem(SYNC_CODE_KEY, c); } catch (_) {}
       logActivity("sync_code_save", c);
       return { ok: true };
     } catch (e) {
@@ -261,7 +319,7 @@
       const { data, error } = await sb.from("sync_codes").select("data").eq("code", c).maybeSingle();
       if (error) return { error: error.message };
       if (!data || !data.data) return { error: "لا توجد بيانات محفوظة لهذا الرمز." };
-      localStorage.setItem(SYNC_CODE_KEY, c);
+      try { localStorage.setItem(SYNC_CODE_KEY, c); } catch (_) {}
       logActivity("sync_code_load", c);
       return { data: sanitizeObject(data.data) };
     } catch (e) {
@@ -289,6 +347,6 @@
     logActivity,
     getActivityLog,
     clearActivityLog,
-    getSavedSyncCode: () => localStorage.getItem(SYNC_CODE_KEY) || ""
+    getSavedSyncCode: () => { try { return localStorage.getItem(SYNC_CODE_KEY) || ""; } catch (_) { return ""; } }
   };
 })();

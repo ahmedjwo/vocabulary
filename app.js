@@ -467,6 +467,7 @@
   let listenPlaying = false;
   let listenPaused = false;
   let listenTimerId = null;
+  let listenWaitResolve = null;
   let listenSleepEnd = 0;
   let listenSleepTickId = null;
   let listenRunToken = 0;
@@ -645,18 +646,6 @@
   }
 
 
-  /* I18N_SYNC_V2 */
-  const _EN_EXTRA_V2 = {"cwArPh": "Flexible / resilient under pressure", "cwTagPh": "#travel #work", "cwExampleArPh": "She is flexible under pressure.", "displayNamePh": "Display name", "cmdPh": "Type a word or command (A1, Dark, Light, SRS, Lite)...", "visPhonetic": "Phonetics", "visExample": "Example (EN)", "visExampleAr": "Example translation", "visPos": "Part of speech", "visRoot": "Root / suffix", "visMnemonic": "Mnemonic", "allTags": "All tags", "posNoun": "Noun", "posVerb": "Verb", "posAdj": "Adjective", "posAdv": "Adverb", "seqWord": "Word only", "seqWordEx": "Word, pause, then example", "sleepOff": "Timer off", "sleep10": "10 minutes", "sleep15": "15 minutes", "sleep30": "30 minutes", "accentAll": "All", "accentUS": "American (US)", "accentUK": "British (UK)", "accentAllEn": "All English", "perfFull": "Full (all animations & effects)", "perfBalanced": "Balanced (light transitions, no blur)", "perfLite": "Lite (no effects or animations)", "goal10": "10 words / day", "goal20": "20 words / day", "goal50": "50 words / day", "fontSm": "Small", "fontMd": "Medium", "fontLg": "Large", "exportAllAnki": "Export Bookmarks (Anki CSV)"};
-  if (typeof I18N === "object" && I18N.en) {
-    Object.assign(I18N.en, _EN_EXTRA_V2);
-  }
-
-
-  /* I18N_SYNC_V3 */
-  if (typeof I18N === "object" && I18N.en) {
-    Object.assign(I18N.en, {"cwArPh": "Flexible / resilient under pressure", "cwTagPh": "#travel #work", "cwExampleArPh": "She is flexible under pressure.", "displayNamePh": "Display name", "cmdPh": "Type a word or command (A1, Dark, Light, SRS, Lite)...", "visPhonetic": "Phonetics", "visExample": "Example (EN)", "visExampleAr": "Example translation", "visPos": "Part of speech", "visRoot": "Root / suffix", "visMnemonic": "Mnemonic", "allTags": "All tags", "posNoun": "Noun", "posVerb": "Verb", "posAdj": "Adjective", "posAdv": "Adverb", "seqWord": "Word only", "seqWordEx": "Word, pause, then example", "sleepOff": "Timer off", "sleep10": "10 minutes", "sleep15": "15 minutes", "sleep30": "30 minutes", "accentAll": "All", "accentUS": "American (US)", "accentUK": "British (UK)", "accentAllEn": "All English", "perfFull": "Full (all animations & effects)", "perfBalanced": "Balanced (light transitions, no blur)", "perfLite": "Lite (no effects or animations)", "goal10": "10 words / day", "goal20": "20 words / day", "goal50": "50 words / day", "fontSm": "Small", "fontMd": "Medium", "fontLg": "Large", "exportAllAnki": "Export Bookmarks (Anki CSV)"});
-  }
-
   function t(key) {
     const pack = I18N[state.lang] || I18N.ar;
     return pack[key] || I18N.ar[key] || key;
@@ -666,20 +655,20 @@
   /* I18N_EXTRAS_V1 */
   function applyI18nExtras(isAr) {
     const titleById = {
-      openProgressBtn: isAr ? "?????? ???????????" : "Progress & stats",
-      openAudioBtn: isAr ? "?????" : "Audio",
-      openSettingsBtn: isAr ? "?????????" : "Settings",
-      themeToggleBtn: isAr ? "????? ?????" : "Toggle theme",
-      wotdSpeakBtn: isAr ? "???" : "Speak",
-      wotdTurtleBtn: isAr ? "??? ???? 0.6x" : "Slow 0.6x",
-      wotdSpeakExBtn: isAr ? "??? ??????" : "Speak example",
-      wotdBookmarkBtn: isAr ? "???" : "Bookmark",
-      wotdRefreshBtn: isAr ? "?????" : "Refresh",
-      timerToggleBtn: isAr ? "?????/????? ??????" : "Toggle timer",
-      timerPomodoroBtn: isAr ? "???????? 25 ?????" : "Pomodoro 25 min",
-      fcSpeakBtn: isAr ? "???" : "Speak",
-      fcTurtleBtn: isAr ? "??? ???? 0.6x" : "Slow 0.6x",
-      fcBookmarkBtn: isAr ? "???" : "Bookmark"
+      openProgressBtn: isAr ? "التقدم والإحصائيات" : "Progress & stats",
+      openAudioBtn: isAr ? "الصوت" : "Audio",
+      openSettingsBtn: isAr ? "الإعدادات" : "Settings",
+      themeToggleBtn: isAr ? "تغيير الثيم" : "Toggle theme",
+      wotdSpeakBtn: isAr ? "نطق" : "Speak",
+      wotdTurtleBtn: isAr ? "نطق بطيء 0.6x" : "Slow 0.6x",
+      wotdSpeakExBtn: isAr ? "نطق المثال" : "Speak example",
+      wotdBookmarkBtn: isAr ? "حفظ" : "Bookmark",
+      wotdRefreshBtn: isAr ? "تغيير" : "Refresh",
+      timerToggleBtn: isAr ? "تشغيل/إيقاف المؤقت" : "Toggle timer",
+      timerPomodoroBtn: isAr ? "بومودورو 25 دقيقة" : "Pomodoro 25 min",
+      fcSpeakBtn: isAr ? "نطق" : "Speak",
+      fcTurtleBtn: isAr ? "نطق بطيء 0.6x" : "Slow 0.6x",
+      fcBookmarkBtn: isAr ? "حفظ" : "Bookmark"
     };
 
     Object.entries(titleById).forEach(([id, val]) => {
@@ -687,41 +676,73 @@
       if (el) el.setAttribute("title", val);
     });
 
-    const optByVal = {
-      "noun": isAr ? "??? (noun)" : "Noun",
-      "verb": isAr ? "??? (verb)" : "Verb",
-      "adj": isAr ? "??? (adj)" : "Adjective",
-      "adv": isAr ? "??? (adv)" : "Adverb",
-      "word": isAr ? "?????? ???" : "Word only",
-      "word-example": isAr ? "???? ?? ???? ?? ????" : "Word, pause, then example",
-      "0": isAr ? "????? ??????" : "Timer off",
-      "10": isAr ? "10 ?????" : "10 minutes",
-      "15": isAr ? "15 ?????" : "15 minutes",
-      "30": isAr ? "30 ?????" : "30 minutes",
-      "full": isAr ? "???? (?? ????????? ?????????)" : "Full (all animations & effects)",
-      "balanced": isAr ? "?????? (???????? ????? ???? ????)" : "Balanced (light transitions, no blur)",
-      "lite": isAr ? "???? ???? (???? ?? ?????? ?? ???????)" : "Lite (no effects or animations)",
-      "sm": isAr ? "???? (Small)" : "Small",
-      "md": isAr ? "???? (Medium)" : "Medium",
-      "lg": isAr ? "???? (Large)" : "Large"
+    const optsBySelectId = {
+      cwPosInput: {
+        noun: isAr ? "اسم (noun)" : "Noun",
+        verb: isAr ? "فعل (verb)" : "Verb",
+        adj: isAr ? "صفة (adj)" : "Adjective",
+        adv: isAr ? "ظرف (adv)" : "Adverb"
+      },
+      listenSeqSelect: {
+        word: isAr ? "الكلمة فقط" : "Word only",
+        "word-example": isAr ? "كلمة ثم وقفة ثم مثال" : "Word, pause, then example"
+      },
+      audioSeqSelect: {
+        word: isAr ? "الكلمة فقط" : "Word only",
+        "word-example": isAr ? "كلمة ثم وقفة ثم مثال" : "Word, pause, then example"
+      },
+      listenSleepSelect: {
+        "0": isAr ? "إيقاف المؤقت" : "Timer off",
+        "10": isAr ? "10 دقائق" : "10 minutes",
+        "15": isAr ? "15 دقيقة" : "15 minutes",
+        "30": isAr ? "30 دقيقة" : "30 minutes"
+      },
+      dailyGoalSelect: {
+        "10": isAr ? "10 كلمات / يوم" : "10 words / day",
+        "20": isAr ? "20 كلمة / يوم" : "20 words / day",
+        "50": isAr ? "50 كلمة / يوم" : "50 words / day"
+      },
+      listenAccentSelect: {
+        ALL: isAr ? "الكل (All)" : "All",
+        US: isAr ? "الأمريكية (US)" : "American (US)",
+        UK: isAr ? "البريطانية (UK)" : "British (UK)"
+      },
+      audioAccentSelect: {
+        ALL: isAr ? "الكل (All English)" : "All English",
+        US: isAr ? "الأمريكية (US)" : "American (US)",
+        UK: isAr ? "البريطانية (UK)" : "British (UK)"
+      },
+      perfModeSelect: {
+        full: isAr ? "كامل (كل الأنيميشن والمؤثرات)" : "Full (all animations & effects)",
+        balanced: isAr ? "متوازن (انتقالات خفيفة بدون بلور)" : "Balanced (light transitions, no blur)",
+        lite: isAr ? "خفيف جداً (بدون أي مؤثرات أو أنيميشن)" : "Lite (no effects or animations)"
+      },
+      fontSizeSelect: {
+        sm: isAr ? "صغير (Small)" : "Small",
+        md: isAr ? "عادي (Medium)" : "Medium",
+        lg: isAr ? "كبير (Large)" : "Large"
+      }
     };
 
-    document.querySelectorAll("select option").forEach((opt) => {
-      if (opt.hasAttribute("data-i18n")) return;
-      const v = opt.value;
-      if (v in optByVal) {
-        opt.textContent = optByVal[v];
-      }
+    Object.entries(optsBySelectId).forEach(([selId, map]) => {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      sel.querySelectorAll("option").forEach((opt) => {
+        if (opt.hasAttribute("data-i18n")) return;
+        if (opt.value in map) {
+          opt.textContent = map[opt.value];
+        }
+      });
     });
 
     const quietBadge = document.getElementById("pQuietMistakeBadge");
-    if (quietBadge && !quietBadge.dataset.customCount) {
-      quietBadge.textContent = isAr ? "???? ????" : "Clean record";
+    if (quietBadge && quietBadge.classList.contains("is-clean")) {
+      quietBadge.textContent = isAr ? "سجلك نظيف" : "All clear";
     }
 
     const contSub = document.getElementById("continueSub");
-    if (contSub) {
-      contSub.textContent = isAr ? "???? ???????? ?? ??? ?????." : "Click to continue where you left off.";
+    if (contSub && contSub.textContent.trim()) {
+      contSub.textContent = isAr ? "اضغط للمتابعة من حيث توقفت." : "Click to continue where you left off.";
     }
   }
 
@@ -1223,41 +1244,51 @@
     return voicesList[0] || null;
   }
 
-  function speakText(text, opts) {
+  async function speakText(text, opts) {
     const clean = String(text || "").trim();
-    if (!clean || clean === "-") return Promise.resolve();
+    if (!clean || clean === "-") return;
+    const o = opts || {};
+    const mp3Acc = state.audio.accent === "UK" ? "en-GB" : "en-US";
+    const mp3Gen = (state.audio && state.audio.gender) || "female";
+    if (window.VocabMediaSlots && typeof window.VocabMediaSlots.tryPlay === "function") {
+      try {
+        const played = await window.VocabMediaSlots.tryPlay(clean, mp3Acc, mp3Gen, { rate: o.rate });
+        if (played) return;
+      } catch {}
+    } else if (window.VocabMediaSlots && window.VocabMediaSlots.tryPlaySync) {
+      if (window.VocabMediaSlots.tryPlaySync(clean, mp3Acc, mp3Gen, { rate: o.rate })) return;
+    }
     if (!("speechSynthesis" in window)) {
       showToast(state.lang === "ar" ? "المتصفح لا يدعم النطق الصوتي" : "Speech not supported", "warning");
-      return Promise.resolve();
+      return;
     }
-    const o = opts || {};
-    if (window.VocabMediaSlots && window.VocabMediaSlots.tryPlaySync) {
-      const mp3Acc = state.audio.accent === "UK" ? "en-GB" : "en-US";
-      const mp3Gen = (state.audio && state.audio.gender) || "female";
-      if (window.VocabMediaSlots.tryPlaySync(clean, mp3Acc, mp3Gen)) return Promise.resolve();
+    if (!o.keepQueue) {
+      try { window.speechSynthesis.cancel(); } catch {}
     }
-    if (!o.keepQueue) window.speechSynthesis.cancel();
     return new Promise((resolve) => {
+      let settled = false;
+      let fallbackTimer = null;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        resolve();
+      };
       try {
         const u = new SpeechSynthesisUtterance(clean);
-        u.lang = state.audio.accent === "UK" ? "en-GB" : "en-US";
+        u.lang = mp3Acc;
         const voice = pickSelectedVoice();
         if (voice) u.voice = voice;
         u.rate = Math.max(0.4, Math.min(2, Number(o.rate || state.audio.rate || 1)));
         u.pitch = Math.max(0.5, Math.min(1.5, Number(state.audio.pitch || 1)));
         u.volume = Math.max(0.05, Math.min(1, Number(state.audio.volume || 1)));
-        let settled = false;
-        const done = () => {
-          if (settled) return;
-          settled = true;
-          resolve();
-        };
+        if (o.rate != null) u.__pBypassSpeed = true;
         u.onend = done;
         u.onerror = done;
         window.speechSynthesis.speak(u);
-        setTimeout(done, Math.max(5000, clean.length * 140));
+        fallbackTimer = setTimeout(done, Math.max(5000, clean.length * 140));
       } catch {
-        resolve();
+        done();
       }
     });
   }
@@ -1328,7 +1359,7 @@
 
   async function routeFromHash() {
     const h = (location.hash || "").replace(/^#/, "");
-    if (!h || h === "home") {
+    if (!h || h === "home" || h.includes("access_token=") || h.includes("refresh_token=")) {
       showView("home", true);
       return;
     }
@@ -2006,6 +2037,22 @@
       clearTimeout(listenTimerId);
       listenTimerId = null;
     }
+    if (listenWaitResolve) {
+      const resolve = listenWaitResolve;
+      listenWaitResolve = null;
+      resolve();
+    }
+  }
+
+  function waitListen(ms) {
+    return new Promise((res) => {
+      listenWaitResolve = res;
+      listenTimerId = setTimeout(() => {
+        listenTimerId = null;
+        if (listenWaitResolve === res) listenWaitResolve = null;
+        res();
+      }, ms);
+    });
   }
 
   function stopListening() {
@@ -2037,12 +2084,12 @@
     for (let r = 0; r < reps; r++) {
       if (token !== listenRunToken || !listenPlaying || listenPaused) return;
       await speakText(w.en);
-      if (r < reps - 1) await new Promise((res) => { listenTimerId = setTimeout(res, 450); });
+      if (r < reps - 1) await waitListen(450);
     }
     if (token !== listenRunToken || !listenPlaying || listenPaused) return;
 
     if (state.audio.seq === "word-example" && w.example) {
-      await new Promise((res) => { listenTimerId = setTimeout(res, 650); });
+      await waitListen(650);
       if (token !== listenRunToken || !listenPlaying || listenPaused) return;
       await speakText(w.example);
     }
@@ -2798,12 +2845,47 @@
   }
 
   /* Auth & Session Handling */
+  function mergeRestoredState(parsed) {
+    const sync = getSyncAdapter();
+    const safe = (sync && typeof sync.sanitizeObject === "function") ? sync.sanitizeObject(parsed) : (parsed && typeof parsed === "object" ? parsed : {});
+    const base = defaultState();
+    return {
+      ...base,
+      ...safe,
+      colors: { ...base.colors, ...(safe.colors || {}) },
+      profile: { ...base.profile, ...(safe.profile || {}) },
+      audio: { ...base.audio, ...(safe.audio || {}) },
+      vis: { ...base.vis, ...(safe.vis || {}) },
+      reminder: { ...base.reminder, ...(safe.reminder || {}) },
+      quizStats: { ...base.quizStats, ...(safe.quizStats || {}) },
+      streak: { ...base.streak, ...(safe.streak || {}) },
+      customWords: Array.isArray(safe.customWords) ? safe.customWords : [],
+      activityLog: Array.isArray(safe.activityLog) ? safe.activityLog : [],
+      dailyFiveIds: Array.isArray(safe.dailyFiveIds) ? safe.dailyFiveIds : []
+    };
+  }
+
+  function cleanupSessionRuntime() {
+    if (sessionCheckId) { clearInterval(sessionCheckId); sessionCheckId = null; }
+    stopListening();
+    stopActiveGames();
+    resetStudyTimer();
+    document.body.classList.remove("focus-mode");
+    if ($("exitFocusBtn")) $("exitFocusBtn").hidden = true;
+    document.querySelectorAll(".overlay").forEach((ov) => { ov.hidden = true; });
+  }
+
   function startSessionMonitor() {
     if (sessionCheckId) clearInterval(sessionCheckId);
     sessionCheckId = setInterval(() => {
       if (!session) return;
       const left = session.expiresAt - Date.now();
       if (left <= 0) {
+        const sync = getSyncAdapter();
+        cleanupSessionRuntime();
+        if (sync && typeof sync.signOut === "function") {
+          Promise.resolve(sync.signOut("expired")).catch(() => {});
+        }
         saveSession(null);
         enterAuthScreen();
         showToast(state.lang === "ar" ? "انتهت الجلسة تلقائياً بعد ساعة" : "Session expired after 1 hour", "warning");
@@ -2851,12 +2933,60 @@
     if (!session) return;
     session.expiresAt = Date.now() + SESSION_DURATION_MS;
     saveSession(session);
+    const sync = getSyncAdapter();
+    if (sync && typeof sync.extendSession === "function") sync.extendSession();
     if ($("sessionWarningBanner")) $("sessionWarningBanner").hidden = true;
     showToast(state.lang === "ar" ? "تم تمديد الجلسة ساعة إضافية" : "Session extended by 1 hour");
   }
 
   function getSyncAdapter() {
     return window.VocabSync || window.Sync || null;
+  }
+
+  async function handleGoogleAuth() {
+    const sync = getSyncAdapter();
+    if (!sync || typeof sync.signInWithGoogle !== "function") {
+      showToast(state.lang === "ar" ? "Google OAuth غير مفعّل محلياً" : "Google OAuth unavailable", "warning");
+      return;
+    }
+    try {
+      const res = await sync.signInWithGoogle();
+      if (res && res.error) {
+        showToast(res.error.message || String(res.error), "error");
+      }
+    } catch (err) {
+      showToast((err && err.message) || (state.lang === "ar" ? "فشل الدخول عبر Google." : "Google sign-in failed."), "error");
+    }
+  }
+
+  async function handleMagicLink(emailVal, msgEl) {
+    const sync = getSyncAdapter();
+    if (!sync || typeof sync.sendMagicLink !== "function") {
+      if (msgEl) {
+        msgEl.className = "status-msg error";
+        msgEl.textContent = state.lang === "ar" ? "الخدمة غير مفعّلة حالياً" : "Service unavailable";
+      }
+      return;
+    }
+    try {
+      const res = await sync.sendMagicLink(emailVal);
+      if (res && res.error) {
+        if (msgEl) {
+          msgEl.className = "status-msg error";
+          msgEl.textContent = res.error.message || String(res.error);
+        }
+        return;
+      }
+      if (msgEl) {
+        msgEl.className = "status-msg ok";
+        msgEl.textContent = state.lang === "ar" ? "تم إرسال الرابط" : "Link sent";
+      }
+    } catch (err) {
+      if (msgEl) {
+        msgEl.className = "status-msg error";
+        msgEl.textContent = (err && err.message) || (state.lang === "ar" ? "تعذر إرسال الرابط." : "Failed to send link.");
+      }
+    }
   }
 
   async function handleAccountAuth(identity, password, isSignup, msgEl) {
@@ -2868,13 +2998,22 @@
     }
     const sync = getSyncAdapter();
     try {
+      let res = null;
       if (sync && typeof (isSignup ? sync.signUp : sync.signIn) === "function") {
-        const res = await (isSignup ? sync.signUp(idClean, pwClean) : sync.signIn(idClean, pwClean));
+        res = await (isSignup ? sync.signUp(idClean, pwClean) : sync.signIn(idClean, pwClean));
         if (res && res.error) throw new Error(res.error.message || String(res.error));
       } else {
         throw new Error(state.lang === "ar" ? "خدمة الحساب السحابي غير مفعّلة حالياً، يمكنك المتابعة كضيف." : "Cloud auth unavailable. Continue as guest.");
       }
-      saveSession({ mode: "account", user: idClean, expiresAt: Date.now() + SESSION_DURATION_MS });
+      if (isSignup && res && res.user && !res.session) {
+        if (msgEl) {
+          msgEl.className = "status-msg ok";
+          msgEl.textContent = state.lang === "ar" ? "تم إنشاء الحساب — تحقق من بريدك الإلكتروني لتأكيد الدخول" : "Account created — check your email to confirm.";
+        }
+        return;
+      }
+      const userEmail = (res && res.user && res.user.email) || "";
+      saveSession({ mode: "account", user: idClean, email: userEmail, expiresAt: Date.now() + SESSION_DURATION_MS });
       if (msgEl) { msgEl.className = "status-msg ok"; msgEl.textContent = state.lang === "ar" ? "تم تسجيل الدخول بنجاح" : "Signed in"; }
       enterAppShell();
     } catch (err) {
@@ -2978,26 +3117,16 @@
       handleAccountAuth($("authIdentityInput").value, $("authPasswordInput").value, authMode === "signup", $("authMsg"));
     });
     $("authGuestBtn").addEventListener("click", () => {
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.setGuestMode === "function") sync.setGuestMode(true);
       saveSession({ mode: "guest", user: "guest", expiresAt: Date.now() + SESSION_DURATION_MS });
       enterAppShell();
     });
     $("authToggleOtherBtn").addEventListener("click", () => {
       $("authOtherOptions").hidden = !$("authOtherOptions").hidden;
     });
-    $("authGoogleBtn").addEventListener("click", async () => {
-      const sync = getSyncAdapter();
-      if (sync && typeof sync.signInWithGoogle === "function") await sync.signInWithGoogle();
-      else showToast(state.lang === "ar" ? "Google OAuth غير مفعّل محلياً" : "Google OAuth unavailable", "warning");
-    });
-    $("authMagicBtn").addEventListener("click", async () => {
-      const sync = getSyncAdapter();
-      if (sync && typeof sync.sendMagicLink === "function") {
-        await sync.sendMagicLink($("authMagicEmail").value);
-        $("authMagicMsg").textContent = state.lang === "ar" ? "تم إرسال الرابط" : "Link sent";
-      } else {
-        $("authMagicMsg").textContent = state.lang === "ar" ? "الخدمة غير مفعّلة حالياً" : "Service unavailable";
-      }
-    });
+    $("authGoogleBtn").addEventListener("click", handleGoogleAuth);
+    $("authMagicBtn").addEventListener("click", () => handleMagicLink($("authMagicEmail").value, $("authMagicMsg")));
 
     // Session banners
     $("extendSessionBtn").addEventListener("click", extendCurrentSession);
@@ -3452,42 +3581,95 @@
     $("signUpUsernameBtn").addEventListener("click", () => handleAccountAuth($("usernameInput").value, $("passwordInput").value, true, $("modalAuthMsg")));
     $("signOutBtn").addEventListener("click", async () => {
       const sync = getSyncAdapter();
-      if (sync && typeof sync.signOut === "function") try { await sync.signOut(); } catch {}
+      cleanupSessionRuntime();
+      if (sync && typeof sync.signOut === "function") {
+        try { await sync.signOut("manual"); } catch {}
+      }
       saveSession(null);
-      $("syncModal").hidden = true;
       enterAuthScreen();
     });
-    $("googleSignInBtn").addEventListener("click", async () => {
-      const sync = getSyncAdapter();
-      if (sync && typeof sync.signInWithGoogle === "function") await sync.signInWithGoogle();
-      else showToast(state.lang === "ar" ? "Google OAuth غير مفعّل محلياً" : "Google OAuth unavailable", "warning");
-    });
-    $("magicLinkBtn").addEventListener("click", async () => {
-      const sync = getSyncAdapter();
-      if (sync && typeof sync.sendMagicLink === "function") {
-        await sync.sendMagicLink($("magicEmail").value);
-        $("magicMsg").textContent = state.lang === "ar" ? "تم إرسال الرابط" : "Link sent";
-      } else {
-        $("magicMsg").textContent = state.lang === "ar" ? "الخدمة غير مفعّلة حالياً" : "Service unavailable";
-      }
-    });
-    $("checkSyncCodeBtn").addEventListener("click", () => {
+    $("googleSignInBtn").addEventListener("click", handleGoogleAuth);
+    $("magicLinkBtn").addEventListener("click", () => handleMagicLink($("magicEmail").value, $("magicMsg")));
+    $("checkSyncCodeBtn").addEventListener("click", async () => {
+      const msgEl = $("syncCodeMsg");
       const code = ($("syncCodeInput").value || "").trim();
-      $("syncCodeMsg").textContent = code
-        ? (state.lang === "ar" ? "صيغة الرمز جاهزة: " : "Code ready: ") + code
-        : (state.lang === "ar" ? "أدخل رمز مزامنة أولاً" : "Enter a sync code first");
+      if (!code) {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = state.lang === "ar" ? "أدخل رمز مزامنة أولاً" : "Enter a sync code first"; }
+        return;
+      }
+      const sync = getSyncAdapter();
+      if (!sync || typeof sync.checkSyncCode !== "function") {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = state.lang === "ar" ? "خدمة المزامنة غير متاحة حالياً." : "Sync service unavailable."; }
+        return;
+      }
+      try {
+        const res = await sync.checkSyncCode(code);
+        if (res && res.error) {
+          if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = res.error.message || String(res.error); }
+          return;
+        }
+        if (msgEl) {
+          msgEl.className = "status-msg ok";
+          msgEl.textContent = res && res.exists
+            ? (state.lang === "ar" ? "الرمز موجود في السحابة." : "Code exists in the cloud.")
+            : (state.lang === "ar" ? "الرمز متاح وجاهز للحفظ." : "Code is available to save.");
+        }
+      } catch (err) {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = (err && err.message) || (state.lang === "ar" ? "فشل فحص الرمز." : "Failed to check code."); }
+      }
     });
     $("useSyncCodeBtn").addEventListener("click", async () => {
+      const msgEl = $("syncCodeMsg");
       const code = ($("syncCodeInput").value || "").trim();
-      if (!code) return;
-      state.syncCode = code;
-      saveState();
-      const sync = getSyncAdapter();
-      if (sync && typeof sync.syncWithCode === "function") {
-        try { await sync.syncWithCode(code, state); } catch {}
+      if (!code) {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = state.lang === "ar" ? "أدخل رمز مزامنة أولاً" : "Enter a sync code first"; }
+        return;
       }
-      $("syncCodeMsg").className = "status-msg ok";
-      $("syncCodeMsg").textContent = state.lang === "ar" ? "تم حفظ رمز المزامنة" : "Sync code saved";
+      const sync = getSyncAdapter();
+      if (!sync || typeof sync.saveSyncCode !== "function") {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = state.lang === "ar" ? "خدمة المزامنة غير متاحة حالياً." : "Sync service unavailable."; }
+        return;
+      }
+      try {
+        if (typeof sync.checkSyncCode === "function") {
+          const chk = await sync.checkSyncCode(code);
+          if (chk && chk.error) {
+            if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = chk.error.message || String(chk.error); }
+            return;
+          }
+          if (chk && chk.exists && state.syncCode !== code && typeof sync.loadSyncCode === "function") {
+            const wantRestore = confirm(state.lang === "ar"
+              ? "يوجد حفظ سحابي لهذا الرمز. هل تريد استعادة البيانات بدلاً من استبدالها؟"
+              : "Saved cloud data exists for this code. Restore it instead of overwriting?");
+            if (wantRestore) {
+              const loaded = await sync.loadSyncCode(code);
+              if (loaded && loaded.error) {
+                if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = loaded.error.message || String(loaded.error); }
+                return;
+              }
+              if (loaded && loaded.data) {
+                state = mergeRestoredState(loaded.data);
+                state.syncCode = code;
+                saveState();
+                rebuildWordIndex();
+                renderAll();
+                if (msgEl) { msgEl.className = "status-msg ok"; msgEl.textContent = state.lang === "ar" ? "تمت استعادة البيانات من السحابة." : "Data restored from cloud."; }
+                return;
+              }
+            }
+          }
+        }
+        const saved = await sync.saveSyncCode(code, state);
+        if (saved && saved.error) {
+          if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = saved.error.message || String(saved.error); }
+          return;
+        }
+        state.syncCode = code;
+        saveState();
+        if (msgEl) { msgEl.className = "status-msg ok"; msgEl.textContent = state.lang === "ar" ? "تم حفظ ومزامنة البيانات." : "Data saved and synced."; }
+      } catch (err) {
+        if (msgEl) { msgEl.className = "status-msg error"; msgEl.textContent = (err && err.message) || (state.lang === "ar" ? "فشلت المزامنة." : "Sync failed."); }
+      }
     });
     $("exportJsonBtn").addEventListener("click", () => downloadFile("vocabulary-backup-" + todayStr(0) + ".json", JSON.stringify(state, null, 2), "application/json"));
     $("importJsonBtn").addEventListener("click", () => $("importJsonInput").click());
@@ -3564,17 +3746,42 @@
   }
 
   /* Init */
-  function init() {
+  async function init() {
     applyI18n();
     applyThemeAndColors();
     bindEvents();
     startReminderMonitor();
     if ("speechSynthesis" in window) {
       refreshVoices();
-      window.speechSynthesis.onvoiceschanged = refreshVoices;
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
     }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    if (!session) {
+      const sync = getSyncAdapter();
+      if (sync && typeof sync.getSession === "function") {
+        try {
+          const sbSess = await sync.getSession();
+          if (sbSess && sbSess.user) {
+            saveSession({
+              mode: "account",
+              user: sbSess.user.email || sbSess.user.id || "account",
+              email: sbSess.user.email || "",
+              expiresAt: Date.now() + SESSION_DURATION_MS
+            });
+            if (typeof sync.markSessionStart === "function") sync.markSessionStart();
+            if (location.hash && (location.hash.includes("access_token=") || location.hash.includes("refresh_token="))) {
+              history.replaceState(null, "", "#home");
+            }
+          }
+        } catch {}
+      }
     }
 
     if (session) {
@@ -3585,8 +3792,8 @@
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", () => { init().catch(() => {}); });
   } else {
-    init();
+    init().catch(() => {});
   }
 })();

@@ -867,14 +867,37 @@
 
   function attachMp3Slot() {
     window.VocabMediaSlots = window.VocabMediaSlots || {};
-    window.VocabMediaSlots.tryPlaySync = function (text, accent, gender) {
-      if (!mp3Cache.enabled) return false;
+    function mp3Rel(text, accent, gender) {
+      if (!mp3Cache.enabled) return "";
       var acc = accent === "en-GB" ? "en-GB" : "en-US";
       var gen = gender === "male" ? "male" : "female";
       var rel = acc + "/" + gen + "/" + Q.wordSlug(text) + ".mp3";
       var ok = Array.isArray(mp3Cache.files) ? mp3Cache.files.indexOf(rel) !== -1 : Boolean(mp3Cache.files && mp3Cache.files[rel]);
-      if (!ok) return false;
-      try { var aud = new Audio("./audio/" + rel); aud.playbackRate = getGlobalSpeed(); aud.play().catch(function () {}); return true; } catch (e) { return false; }
+      return ok ? rel : "";
+    }
+    function mp3Rate(opts) {
+      var r = opts && Number(opts.rate);
+      return (r >= 0.4 && r <= 2) ? r : getGlobalSpeed();
+    }
+    window.VocabMediaSlots.tryPlaySync = function (text, accent, gender, opts) {
+      var rel = mp3Rel(text, accent, gender);
+      if (!rel) return false;
+      try { var aud = new Audio("./audio/" + rel); aud.playbackRate = mp3Rate(opts); aud.play().catch(function () {}); return true; } catch (e) { return false; }
+    };
+    /* Resolves true only if the MP3 actually played to the end; false lets callers fall back to speechSynthesis. */
+    window.VocabMediaSlots.tryPlay = function (text, accent, gender, opts) {
+      return new Promise(function (resolve) {
+        var rel = mp3Rel(text, accent, gender);
+        if (!rel) { resolve(false); return; }
+        try {
+          var aud = new Audio("./audio/" + rel);
+          aud.playbackRate = mp3Rate(opts);
+          aud.onended = function () { resolve(true); };
+          aud.onerror = function () { resolve(false); };
+          var p = aud.play();
+          if (p && typeof p.catch === "function") p.catch(function () { resolve(false); });
+        } catch (e) { resolve(false); }
+      });
     };
   }
 

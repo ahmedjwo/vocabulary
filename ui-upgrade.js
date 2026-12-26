@@ -139,6 +139,7 @@
       var raw = localStorage.getItem(key);
       if (!raw) return fallback;
       var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && !Array.isArray(fallback)) return fallback;
       return parsed && typeof parsed === "object" ? parsed : fallback;
     } catch (e) {
       return fallback;
@@ -151,8 +152,50 @@
     } catch (e) {}
   }
 
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  // Unified shape for STORE_ACTIVITY: { events: [...], daily: { "YYYY-MM-DD": number } }
+  function normalizeActivityStore(parsed) {
+    var out = { events: [], daily: {} };
+    if (!parsed || typeof parsed !== "object") return out;
+    function mergeDay(k, v) {
+      var n = Number(v);
+      if (DATE_RE.test(k) && isFinite(n) && n > 0) out.daily[k] = Math.max(out.daily[k] || 0, n);
+    }
+    if (Array.isArray(parsed)) {
+      out.events = parsed.filter(function (item) { return item && typeof item === "object"; });
+      return out;
+    }
+    if (Array.isArray(parsed.events)) {
+      out.events = parsed.events.filter(function (item) { return item && typeof item === "object"; });
+    }
+    if (parsed.daily && typeof parsed.daily === "object" && !Array.isArray(parsed.daily)) {
+      Object.keys(parsed.daily).forEach(function (k) { mergeDay(k, parsed.daily[k]); });
+    }
+    Object.keys(parsed).forEach(function (k) { mergeDay(k, parsed[k]); });
+    return out;
+  }
+
+  function readActivityStore() {
+    var raw = null;
+    var parsed = null;
+    try {
+      raw = localStorage.getItem(STORE_ACTIVITY);
+      parsed = raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      parsed = null;
+    }
+    var store = normalizeActivityStore(parsed);
+    var isUnified = parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+      Array.isArray(parsed.events) && parsed.daily && typeof parsed.daily === "object" && !Array.isArray(parsed.daily);
+    if (raw && parsed && !isUnified) writeJsonStorage(STORE_ACTIVITY, store);
+    return store;
+  }
+
   function readActivityLog() {
-    var log = readJsonStorage(STORE_ACTIVITY, {});
+    var base = readActivityStore().daily;
+    var log = {};
+    Object.keys(base).forEach(function (k) { log[k] = base[k]; });
     // قراءة أي سجل تواريخ موجود أصلاً في localStorage دون تعديله
     try {
       for (var i = 0; i < localStorage.length; i++) {
@@ -178,9 +221,9 @@
   function recordActivity(amount) {
     var inc = Number(amount) || 1;
     var key = localDateKey(new Date());
-    var log = readJsonStorage(STORE_ACTIVITY, {});
-    log[key] = (Number(log[key]) || 0) + inc;
-    writeJsonStorage(STORE_ACTIVITY, log);
+    var store = readActivityStore();
+    store.daily[key] = (Number(store.daily[key]) || 0) + inc;
+    writeJsonStorage(STORE_ACTIVITY, { events: store.events, daily: store.daily });
     updateProgressHeaderTrend();
   }
 
