@@ -508,11 +508,13 @@
 
   function saveSession(sess) {
     session = sess;
-    if (!sess) {
-      localStorage.removeItem(SESSION_KEY);
-    } else {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-    }
+    try {
+      if (!sess) {
+        localStorage.removeItem(SESSION_KEY);
+      } else {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      }
+    } catch {}
   }
 
   function $(id) {
@@ -2334,6 +2336,7 @@
   }
   window.VocabB2 = {
     getState: () => state,
+    getAllWords: () => allWordsFlat.slice(),
     getLessonWords: () => (Array.isArray(currentLessonWords) ? currentLessonWords.slice() : []),
     getActiveLevel: () => window.__b2ActiveLevel || null,
     openLesson: (levelId, lessonId) => openLesson(levelId, lessonId),
@@ -3275,6 +3278,8 @@
     });
     $("collectionCardsBtn").addEventListener("click", () => {
       if (!currentCollectionWords.length) return;
+      currentLevelId = null;
+      currentLessonId = null;
       currentLessonWords = [...currentCollectionWords];
       $("lessonViewTitle").textContent = $("collectionTitle").textContent;
       $("lessonViewSubtitle").textContent = currentLessonWords.length + (state.lang === "ar" ? " كلمة" : " words");
@@ -3680,7 +3685,7 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result));
-          state = { ...defaultState(), ...parsed };
+          state = mergeRestoredState(parsed);
           saveState();
           rebuildWordIndex();
           renderAll();
@@ -3689,6 +3694,8 @@
         } catch {
           $("backupMsg").className = "status-msg error";
           $("backupMsg").textContent = state.lang === "ar" ? "ملف JSON غير صالح" : "Invalid JSON file";
+        } finally {
+          e.target.value = "";
         }
       };
       reader.readAsText(file);

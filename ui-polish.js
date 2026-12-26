@@ -1928,7 +1928,8 @@
       tracking = false;
       var dx = ev.changedTouches[0].clientX - startX;
       var dy = ev.changedTouches[0].clientY - startY;
-      var mode = localStorage.getItem(SWIPE_KEY) || "horizontal";
+      var mode = "horizontal";
+      try { mode = localStorage.getItem(SWIPE_KEY) || "horizontal"; } catch (e) {}
       var delta = mode === "vertical" ? dy : dx;
       if (Math.abs(delta) < 55) return;
       var nextBtn = document.querySelector("#nextCardBtn, .b2-smart-controls button[aria-label='التالي'], .b2-smart-controls button[aria-label='Next'], .p-quiet-next");
@@ -1940,14 +1941,14 @@
 
   function mountWelcomeBanner() {
     if (document.getElementById("pWelcomeBanner")) return;
-    if (sessionStorage.getItem(BANNER_CLOSED_KEY) === "1") return;
+    try { if (sessionStorage.getItem(BANNER_CLOSED_KEY) === "1") return; } catch (e) {}
     var home = findHomeRoot();
     if (!home) return;
     var bar = document.createElement("div"); bar.id = "pWelcomeBanner";
     var msg = document.createElement("span");
     msg.textContent = t("مرحباً! ركّز على هدفك اليومي بخطوات قصيرة ومريحة.", "Welcome! Keep your daily streak steady with short sessions.");
     var close = document.createElement("button"); close.type = "button"; close.textContent = t("إغلاق", "Dismiss");
-    close.addEventListener("click", function () { sessionStorage.setItem(BANNER_CLOSED_KEY, "1"); bar.remove(); });
+    close.addEventListener("click", function () { try { sessionStorage.setItem(BANNER_CLOSED_KEY, "1"); } catch (e) {} bar.remove(); });
     bar.appendChild(msg); bar.appendChild(close);
     home.insertBefore(bar, home.firstChild);
   }
@@ -2010,12 +2011,16 @@
     var lbl = document.createElement("span"); lbl.textContent = t("اتجاه سحب البطاقات:", "Card swipe direction:");
     var toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "secondary";
     function paintSwipe() {
-      var m = localStorage.getItem(SWIPE_KEY) || "horizontal";
+      var m = "horizontal";
+      try { m = localStorage.getItem(SWIPE_KEY) || "horizontal"; } catch (e) {}
       toggle.textContent = m === "vertical" ? t("فوق / تحت", "Up / Down") : t("يمين / يسار", "Left / Right");
     }
     toggle.addEventListener("click", function () {
-      var cur = localStorage.getItem(SWIPE_KEY) || "horizontal";
-      localStorage.setItem(SWIPE_KEY, cur === "horizontal" ? "vertical" : "horizontal");
+      var cur = "horizontal";
+      try {
+        cur = localStorage.getItem(SWIPE_KEY) || "horizontal";
+        localStorage.setItem(SWIPE_KEY, cur === "horizontal" ? "vertical" : "horizontal");
+      } catch (e) {}
       paintSwipe();
     });
     paintSwipe();
