@@ -15,7 +15,6 @@
   var STORE_REPEAT = "vocab_smart_repeat_v1";
   var STORE_WORD_STATS = "vocab_word_stats_v1";
   var STORE_QUIET_CFG = "vocab_quiet_cfg_v14";
-  var STORE_SPEED = "vocab_global_speed_v10";
   var STORE_PLACEMENT_PREFIX = "vocab_placement_done_";
   var TWO_HOURS_MS = 2 * 60 * 60 * 1000;
   var LEVEL_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -259,14 +258,13 @@
 
   function getGlobalSpeed() {
     try {
+      if (window.VocabB2 && typeof window.VocabB2.getSpeechRate === "function") {
+        var r = Number(window.VocabB2.getSpeechRate());
+        if (r >= 0.4 && r <= 2) return r;
+      }
       if (window.VocabUI && typeof window.VocabUI.getSpeed === "function") {
         var s = Number(window.VocabUI.getSpeed());
-        if (s >= 0.4 && s <= 1.6) return s;
-      }
-      var raw = localStorage.getItem(STORE_SPEED);
-      if (raw) {
-        var v = Number(raw);
-        if (v >= 0.4 && v <= 1.6) return v;
+        if (s >= 0.4 && s <= 2) return s;
       }
     } catch (e) {}
     return 1.0;
@@ -274,11 +272,11 @@
 
   function saveGlobalSpeed(val) {
     var v = Number(val);
-    if (isNaN(v) || v < 0.4 || v > 1.6) return;
-    if (window.VocabUI && typeof window.VocabUI.setSpeed === "function") {
+    if (isNaN(v) || v < 0.4 || v > 2) return;
+    if (window.VocabB2 && typeof window.VocabB2.setSpeechRate === "function") {
+      window.VocabB2.setSpeechRate(v);
+    } else if (window.VocabUI && typeof window.VocabUI.setSpeed === "function") {
       window.VocabUI.setSpeed(v);
-    } else {
-      try { localStorage.setItem(STORE_SPEED, String(v)); } catch (e) {}
     }
   }
 
@@ -380,6 +378,22 @@
     }
     rec.at = Date.now();
     map[wid] = rec;
+    saveWordStats(map);
+    notifyTrendUi();
+  }
+
+  function clearWordStats(wordIds, mistakesOnly) {
+    var map = loadWordStats();
+    if (mistakesOnly && !wordIds) {
+      Object.keys(map).forEach(function (k) {
+        if (map[k] && typeof map[k] === "object") {
+          map[k].bad = 0;
+          if (map[k].streak < 0) map[k].streak = 0;
+        }
+      });
+    } else if (Array.isArray(wordIds)) {
+      wordIds.forEach(function (wid) { if (wid && map[wid]) delete map[wid]; });
+    }
     saveWordStats(map);
     notifyTrendUi();
   }
@@ -732,7 +746,7 @@
         if (!("speechSynthesis" in window)) { done(); return; }
         try {
           var u = new SpeechSynthesisUtterance(clean);
-          u.lang = langOverride; u.rate = targetRate; u.pitch = 1.0; u.__pBypassSpeed = true;
+          u.lang = langOverride; u.rate = targetRate; u.pitch = 1.0;
           u.onend = done; u.onerror = done;
           window.speechSynthesis.speak(u);
         } catch (e) { done(); }
@@ -749,7 +763,7 @@
       if (!("speechSynthesis" in window)) { done(); return; }
       try {
         var u2 = new SpeechSynthesisUtterance(clean);
-        u2.lang = "en-US"; u2.rate = targetRate; u2.pitch = 1.0; u2.__pBypassSpeed = true;
+        u2.lang = "en-US"; u2.rate = targetRate; u2.pitch = 1.0;
         u2.onend = done; u2.onerror = done;
         window.speechSynthesis.speak(u2);
       } catch (e) { done(); }
@@ -2235,9 +2249,12 @@
         if (session.answered) return; session.answered = true;
         cleanupSpeaking(true); Q.cleanup();
         if (isOk) session.ok += 1; else session.bad += 1;
-        recordWordStat(Q.ensureId(w), isOk);
-        if (window.VocabB2 && window.VocabB2.recordOutcome) window.VocabB2.recordOutcome(w, isOk, m.skill);
-        else if (window.VocabMediaSlots && window.VocabMediaSlots.recordWordAttempt) window.VocabMediaSlots.recordWordAttempt(Q.ensureId(w), m.skill, isOk);
+        if (window.VocabB2 && window.VocabB2.recordOutcome) {
+          window.VocabB2.recordOutcome(w, isOk, m.skill);
+        } else {
+          recordWordStat(Q.ensureId(w), isOk);
+          if (window.VocabMediaSlots && window.VocabMediaSlots.recordWordAttempt) window.VocabMediaSlots.recordWordAttempt(Q.ensureId(w), m.skill, isOk);
+        }
         feedback.hidden = false; feedback.className = "b2-feedback " + (isOk ? "is-ok" : "is-bad");
         feedback.textContent = (isOk ? t("إجابة صحيحة — ", "Correct — ") : t("إجابة خاطئة — ", "Incorrect — ")) + (msg || (w.en + " = " + w.ar));
         while (masterySlot.firstChild) masterySlot.removeChild(masterySlot.firstChild);
@@ -2459,12 +2476,27 @@
     sp.textContent = toEnDigits(t("ابدأ أسئلة (", "Start Quiz (") + (pref === "all" ? t("الكل", "All") : pref) + ")");
   }
 
+  function refreshMountedLabels() {
+    var mLbl = document.querySelector("#b2LvlMethodsBtn span");
+    if (mLbl) mLbl.textContent = t("طرق السؤال", "Question Methods");
+    var aLbl = document.querySelector("#b2LvlAudioBtn span");
+    if (aLbl) aLbl.textContent = t("استماع تلقائي", "Auto Audio");
+    var qBtn = document.getElementById("b2LvlQuietBtn");
+    if (qBtn) qBtn.textContent = t("مراجعة صامتة", "Quiet Review");
+    var smLbl = document.querySelector("#b2SettingsMethodsBtn span");
+    if (smLbl) smLbl.textContent = t("طرق السؤال", "Question Methods");
+    var spLbl = document.querySelector("#b2RetakePlacementBtn span");
+    if (spLbl) spLbl.textContent = t("إعادة اختبار تحديد المستوى (18 سؤالاً)", "Retake Placement Test (18)");
+    refreshStartQuizBtnLabel();
+  }
+
   function mountLevelHeader() {
     var lv = document.getElementById("levelView"); if (!lv || document.getElementById("b2LevelBar")) return;
     var bar = el("div", { id: "b2LevelBar", class: "b2-toolbar" });
-    var b1 = el("button", { type: "button", class: "secondary b2-tb-btn" }); b1.appendChild(icon("sliders", 16)); b1.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); b1.addEventListener("click", openMethodsManager);
-    var b2 = el("button", { type: "button", class: "secondary b2-tb-btn" }); b2.appendChild(icon("headphones", 16)); b2.appendChild(el("span", null, t("استماع تلقائي", "Auto Audio"))); b2.addEventListener("click", function () { openSmartReview(null); });
-    var bQuiet = el("button", { type: "button", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review")); bQuiet.addEventListener("click", function () { openQuietReview(getLevelPool()); });
+    if (!window.__b2ActiveLevel) bar.hidden = true;
+    var b1 = el("button", { type: "button", id: "b2LvlMethodsBtn", class: "secondary b2-tb-btn" }); b1.appendChild(icon("sliders", 16)); b1.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); b1.addEventListener("click", openMethodsManager);
+    var b2 = el("button", { type: "button", id: "b2LvlAudioBtn", class: "secondary b2-tb-btn" }); b2.appendChild(icon("headphones", 16)); b2.appendChild(el("span", null, t("استماع تلقائي", "Auto Audio"))); b2.addEventListener("click", function () { openSmartReview(null); });
+    var bQuiet = el("button", { type: "button", id: "b2LvlQuietBtn", class: "secondary b2-tb-btn" }, t("مراجعة صامتة", "Quiet Review")); bQuiet.addEventListener("click", function () { openQuietReview(getLevelPool()); });
     bar.appendChild(b1); bar.appendChild(b2); bar.appendChild(bQuiet);
     var grid = document.getElementById("lessonsGrid");
     if (grid && grid.parentElement) grid.parentElement.insertBefore(bar, grid); else lv.appendChild(bar);
@@ -2488,12 +2520,19 @@
 
   function mountSettingsBtn() {
     if (document.getElementById("b2SettingsMethodsBtn")) return;
-    var anchor = document.getElementById("b1AdvancedColorsWrap") || document.getElementById("dailyGoalSelect");
+    var remChk = document.getElementById("reminderEnableCheck");
+    var remCard = remChk && remChk.closest ? remChk.closest(".card") : null;
+    var anchor = remCard || document.getElementById("dailyGoalSelect");
     if (!anchor || !anchor.parentElement) return;
+    var box = document.getElementById("b2SettingsStudyBox");
+    if (!box) {
+      box = el("div", { id: "b2SettingsStudyBox", class: "card", style: "padding:12px; margin-bottom:10px; display:flex; flex-direction:column; gap:8px;" });
+      anchor.parentElement.insertBefore(box, anchor);
+    }
     var btn = el("button", { type: "button", id: "b2SettingsMethodsBtn", class: "secondary b2-settings-btn" }); btn.appendChild(icon("sliders", 16)); btn.appendChild(el("span", null, t("طرق السؤال", "Question Methods"))); btn.addEventListener("click", openMethodsManager);
-    anchor.parentElement.insertBefore(btn, anchor);
     var pBtn = el("button", { type: "button", id: "b2RetakePlacementBtn", class: "secondary b2-settings-btn" }); pBtn.appendChild(icon("play", 15)); pBtn.appendChild(el("span", null, t("إعادة اختبار تحديد المستوى (18 سؤالاً)", "Retake Placement Test (18)"))); pBtn.addEventListener("click", function () { openPlacementTest(false); });
-    anchor.parentElement.insertBefore(pBtn, btn.nextSibling);
+    box.appendChild(btn);
+    box.appendChild(pBtn);
   }
 
   function extractEnglishWordAtPoint(ev) {
@@ -2543,6 +2582,8 @@
       cleanTimer = setTimeout(function () { cleanRawIdsInDom(); maybeAutoPromptPlacement(); }, 180);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+    var langMo = new MutationObserver(function () { refreshMountedLabels(); });
+    langMo.observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "dir"] });
     setTimeout(maybeAutoPromptPlacement, 900);
   }
 
@@ -2550,7 +2591,8 @@
     openMethodsManager: openMethodsManager, openWordPicker: openWordPicker, openCountLaunchModal: openCountLaunchModal,
     openSmartReview: openSmartReview, openQuietReview: openQuietReview, openPlacementTest: openPlacementTest,
     smartShuffleWords: smartShuffleWords, startSession: startSession, decorateLessonsGrid: decorateLessonsGrid,
-    mountLevelHeader: mountLevelHeader, lookupArabic: lookupArabic, collectMistakeEntries: collectMistakeEntries
+    mountLevelHeader: mountLevelHeader, lookupArabic: lookupArabic, collectMistakeEntries: collectMistakeEntries,
+    recordWordStat: recordWordStat, clearWordStats: clearWordStats
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

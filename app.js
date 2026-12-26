@@ -1075,6 +1075,7 @@
             id: String(lv.id || "").toLowerCase(),
             label: String(lv.label || lv.id || "").toUpperCase(),
             title: String(lv.title || lv.label || ""),
+            titleEn: String(lv.titleEn || lv.label || ""),
             lessons: Number(lv.lessons) || 0,
             words: Number(lv.words) || 0,
             file: String(lv.file || ""),
@@ -1351,7 +1352,6 @@
         u.rate = Math.max(0.4, Math.min(2, Number(o.rate || state.audio.rate || 1)));
         u.pitch = Math.max(0.5, Math.min(1.5, Number(state.audio.pitch || 1)));
         u.volume = Math.max(0.05, Math.min(1, Number(state.audio.volume || 1)));
-        if (o.rate != null) u.__pBypassSpeed = true;
         u.onend = done;
         u.onerror = done;
         window.speechSynthesis.speak(u);
@@ -1458,6 +1458,20 @@
     renderResumeCard();
     renderDailyFive();
     renderLevelsGrid();
+    if (currentView === "level" && currentLevelId) {
+      const meta = catalog.levels.find((l) => l.id === currentLevelId) || catalog.packs.find((p) => String(p.id).toLowerCase() === currentLevelId);
+      if (meta) {
+        $("levelViewTitle").textContent = getLevelTitle(meta) + " (" + meta.label + ")";
+        if (loadedLevels[currentLevelId]) {
+          renderLevelView(meta, loadedLevels[currentLevelId]);
+        } else if (meta.available === false) {
+          $("lessonsGrid").replaceChildren(el("div", {
+            class: "card muted small",
+            text: state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable"
+          }));
+        }
+      }
+    }
     renderAnalytics();
     renderShareCard();
     if ($("headerAvatarText")) {
@@ -1644,6 +1658,10 @@
     });
   }
 
+  function getLevelTitle(meta) {
+    return state.lang === "ar" ? (meta.title || meta.label) : (meta.titleEn || meta.title || meta.label);
+  }
+
   function renderLevelsGrid() {
     const grid = $("levelsGrid");
     if (!grid) return;
@@ -1663,16 +1681,21 @@
     items.forEach((meta) => {
       const st = getLevelStats(meta);
       const isLoaded = Boolean(loadedLevels[meta.id]);
+      const isUnavailable = meta.available === false;
       const card = el("button", {
         type: "button",
-        class: "level-card",
+        class: "level-card" + (isUnavailable ? " is-unavailable" : ""),
         onClick: () => openLevel(meta.id)
       }, [
         el("div", { class: "level-card-head" }, [
           el("span", { class: "level-pill" + (st.pct >= 100 ? " sec" : ""), dir: "ltr", text: meta.label }),
-          el("span", { class: "muted small", dir: "ltr", text: st.pct + "%" })
+          el("span", {
+            class: isUnavailable ? "level-pill muted small" : "muted small",
+            dir: isUnavailable ? (state.lang === "ar" ? "rtl" : "ltr") : "ltr",
+            text: isUnavailable ? (state.lang === "ar" ? "قريباً" : "Coming soon") : (st.pct + "%")
+          })
         ]),
-        el("div", { class: "level-card-title", text: meta.title + " (" + meta.label + ")" }),
+        el("div", { class: "level-card-title", text: getLevelTitle(meta) + " (" + meta.label + ")" }),
         el("div", { class: "progress-track" }, [
           el("div", { class: "progress-fill", style: "width:" + st.pct + "%;" })
         ]),
@@ -1768,7 +1791,14 @@
     const meta = catalog.levels.find((l) => l.id === id) || catalog.packs.find((p) => String(p.id).toLowerCase() === id);
     if (!meta) return;
     currentLevelId = id;
-    $("levelViewTitle").textContent = meta.title + " (" + meta.label + ")";
+    $("levelViewTitle").textContent = getLevelTitle(meta) + " (" + meta.label + ")";
+    const lvlProgCard = $("levelViewProgressFill") && $("levelViewProgressFill").closest(".card");
+    const b2Bar = document.getElementById("b2LevelBar");
+    if (meta.available === false) {
+      window.__b2ActiveLevel = null;
+      if (lvlProgCard) lvlProgCard.hidden = true;
+      if (b2Bar) b2Bar.hidden = true;
+    }
     $("lessonsGrid").replaceChildren(el("div", {
       class: "card muted small",
       text: state.lang === "ar" ? "جاري تحميل دروس المستوى..." : "Loading lessons..."
@@ -1777,6 +1807,9 @@
 
     const lvl = await ensureLevelLoaded(id);
     if (!lvl) {
+      window.__b2ActiveLevel = null;
+      if (lvlProgCard) lvlProgCard.hidden = true;
+      if (b2Bar) b2Bar.hidden = true;
       $("lessonsGrid").replaceChildren(el("div", {
         class: "card muted small",
         text: state.lang === "ar" ? "المحتوى غير متاح حالياً" : "Content currently unavailable"
@@ -1788,7 +1821,11 @@
 
   function renderLevelView(meta, lvl) {
     window.__b2ActiveLevel = { meta, lvl };
+    const lvlProgCard = $("levelViewProgressFill") && $("levelViewProgressFill").closest(".card");
+    if (lvlProgCard) lvlProgCard.hidden = false;
     if (window.VocabStudyEngine && window.VocabStudyEngine.mountLevelHeader) window.VocabStudyEngine.mountLevelHeader();
+    const b2Bar = document.getElementById("b2LevelBar");
+    if (b2Bar) b2Bar.hidden = false;
     const st = getLevelStats(meta);
     $("levelViewProgressFill").style.width = st.pct + "%";
     $("levelViewMeta").textContent = state.lang === "ar"
@@ -2402,6 +2439,9 @@
       state.mistakes[word.id] = (state.mistakes[word.id] || 0) + 1;
       state.srs[word.id] = { interval: 0, reps: 0, dueAt: Date.now() };
     }
+    if (window.VocabStudyEngine && typeof window.VocabStudyEngine.recordWordStat === "function") {
+      window.VocabStudyEngine.recordWordStat((word && (word.id || word.en)) || "", Boolean(isCorrect));
+    }
     if (window.VocabMediaSlots && window.VocabMediaSlots.recordWordAttempt) {
       window.VocabMediaSlots.recordWordAttempt((word && (word.id || word.en)) || "", skill || "quiz", Boolean(isCorrect));
     }
@@ -2427,6 +2467,16 @@
       }
     },
     speak: (txt, opts) => speakText(txt, opts),
+    getSpeechRate: () => Number(state.audio.rate) || 1.0,
+    setSpeechRate: (val) => {
+      const v = Math.max(0.4, Math.min(2, Number(val) || 1));
+      state.audio.rate = v;
+      saveState();
+      syncSettingsUI();
+      renderListenStage();
+      if (window.VocabUI && typeof window.VocabUI.syncSpeedUi === "function") window.VocabUI.syncSpeedUi();
+      return v;
+    },
     recordOutcome: (wordObj, isCorrect, skill) => recordQuizOutcome(wordObj, isCorrect, skill),
     setFlashcardIndex: (idx) => {
       if (!fcDeck.length) return false;
@@ -3124,7 +3174,7 @@
       { label: state.lang === "ar" ? "تفعيل الوضع الخفيف (Lite)" : "Enable Lite Mode", run: () => { state.perf = "lite"; saveState(); applyThemeAndColors(); syncSettingsUI(); } }
     ];
     catalog.levels.forEach((lv) => {
-      commands.push({ label: "Level " + lv.label + " - " + lv.title, run: () => openLevel(lv.id) });
+      commands.push({ label: "Level " + lv.label + " - " + getLevelTitle(lv), run: () => openLevel(lv.id) });
     });
 
     const matchedCmds = commands.filter((c) => !q || c.label.toLowerCase().includes(q));
@@ -3375,6 +3425,9 @@
     $("collectionClearMistakesBtn").addEventListener("click", () => {
       state.mistakes = {};
       saveState();
+      if (window.VocabStudyEngine && typeof window.VocabStudyEngine.clearWordStats === "function") {
+        window.VocabStudyEngine.clearWordStats(null, true);
+      }
       openCollection("mistakes");
       renderAnalytics();
     });
@@ -3439,6 +3492,9 @@
       delete state.completedLessons[getLessonKey(currentLevelId, currentLessonId)];
       currentLessonWords.forEach((w) => { delete state.ratings[w.id]; delete state.srs[w.id]; });
       saveState();
+      if (window.VocabStudyEngine && typeof window.VocabStudyEngine.clearWordStats === "function") {
+        window.VocabStudyEngine.clearWordStats(currentLessonWords.map((w) => w.id), false);
+      }
       updateLessonStrengthBadge();
       renderLessonWords();
       renderStats();
@@ -3539,7 +3595,16 @@
     });
 
     // Audio controls sync (modal + listen tab)
-    const updateAudio = (patch) => { Object.assign(state.audio, patch); saveState(); syncSettingsUI(); refreshVoices(); renderListenStage(); };
+    const updateAudio = (patch) => {
+      Object.assign(state.audio, patch);
+      saveState();
+      syncSettingsUI();
+      refreshVoices();
+      renderListenStage();
+      if (patch && "rate" in patch && window.VocabUI && typeof window.VocabUI.syncSpeedUi === "function") {
+        window.VocabUI.syncSpeedUi();
+      }
+    };
     $("audioAccentSelect").addEventListener("change", () => updateAudio({ accent: $("audioAccentSelect").value }));
     $("listenAccentSelect").addEventListener("change", () => updateAudio({ accent: $("listenAccentSelect").value }));
     $("rateSlider").addEventListener("input", () => updateAudio({ rate: Number($("rateSlider").value) }));

@@ -3,12 +3,7 @@
 
   var SVG_NS = "http://www.w3.org/2000/svg";
   var activeTimer = null;
-  var activeRecognition = null;
-  var activeRecorder = null;
-  var activeStream = null;
-  var activeRecordUrl = null;
   var pendingTtsTimers = [];
-  var cleanupGen = 0;
 
   function scheduleTts(fn, ms) {
     var tid = setTimeout(function () {
@@ -258,30 +253,9 @@
   }
 
   function cleanup() {
-    cleanupGen += 1;
     for (var ti = 0; ti < pendingTtsTimers.length; ti++) clearTimeout(pendingTtsTimers[ti]);
     pendingTtsTimers = [];
     if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
-    if (activeRecognition) {
-      try { activeRecognition.abort(); } catch (e) {}
-      activeRecognition = null;
-    }
-    if (activeRecorder) {
-      try {
-        activeRecorder.ondataavailable = null;
-        activeRecorder.onstop = null;
-        if (activeRecorder.state !== "inactive") activeRecorder.stop();
-      } catch (e) {}
-      activeRecorder = null;
-    }
-    if (activeStream) {
-      try { activeStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
-      activeStream = null;
-    }
-    if (activeRecordUrl) {
-      try { URL.revokeObjectURL(activeRecordUrl); } catch (e) {}
-      activeRecordUrl = null;
-    }
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
@@ -494,67 +468,6 @@
       grid.appendChild(colL);
       grid.appendChild(colR);
       stage.appendChild(grid);
-    }
-
-    function renderSpeak(promptNode, targetText, refAudioText, hideAuto) {
-      if (promptNode) stage.appendChild(promptNode);
-      var tools = el("div", { class: "b2-speak-tools" });
-      var micBtn = el("button", { type: "button", class: "b2-primary-btn" });
-      micBtn.appendChild(icon("mic", 18));
-      micBtn.appendChild(el("span", null, t("اضغط وانطق", "Tap & Speak")));
-      tools.appendChild(micBtn);
-      if (refAudioText) {
-        tools.appendChild(addAudioBtn(hideAuto ? t("اسمع وقارن", "Listen & Compare") : t("اسمع المرجع", "Play Reference"), refAudioText, 0.95));
-      }
-      var status = el("div", { class: "b2-mic-status" });
-      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-      micBtn.addEventListener("click", function () {
-        if (isDone()) return;
-        if (!SR) {
-          status.textContent = t("التعرف الصوتي غير متوفر في هذا المتصفح — استخدم التقييم الذاتي بالأسفل.", "Speech recognition unavailable — use self-check below.");
-          return;
-        }
-        try {
-          if (activeRecognition) { activeRecognition.abort(); activeRecognition = null; }
-          var rec = new SR();
-          activeRecognition = rec;
-          var st = window.VocabB2 && window.VocabB2.getState ? window.VocabB2.getState() : null;
-          rec.lang = (st && st.audio && st.audio.accent === "UK") ? "en-GB" : "en-US";
-          rec.interimResults = false;
-          rec.maxAlternatives = 3;
-          status.textContent = t("أستمع الآن... انطق بوضوح", "Listening... speak clearly");
-          rec.onresult = function (ev) {
-            var alts = [];
-            for (var i = 0; i < ev.results[0].length; i++) alts.push(ev.results[0][i].transcript);
-            var tn = normText(targetText);
-            var ok = alts.some(function (a) { var na = normText(a); return na === tn || na.indexOf(tn) !== -1; });
-            status.textContent = t("المسموع: ", "Heard: ") + alts[0];
-            finish(ok, w.en + " = " + w.ar);
-          };
-          rec.onerror = function () {
-            status.textContent = t("تعذّر التقاط الصوت أو رُفض إذن المايك — قيّم نفسك بالأسفل.", "Mic unavailable or denied — use self-check below.");
-          };
-          rec.start();
-        } catch (e) {
-          status.textContent = t("تعذّر تشغيل المايك — استخدم التقييم الذاتي بالأسفل.", "Could not start mic — use self-check below.");
-        }
-      });
-
-      var selfRow = el("div", { class: "b2-self-row" });
-      var okBtn = el("button", { type: "button", class: "secondary b2-self-ok" }, t("نطقتها بشكل صحيح", "I said it right"));
-      var badBtn = el("button", { type: "button", class: "secondary b2-self-bad" }, t("أحتاج إعادة", "Needs practice"));
-      okBtn.addEventListener("click", function () { finish(true, w.en + " = " + w.ar); });
-      badBtn.addEventListener("click", function () { finish(false, w.en + " = " + w.ar); });
-      selfRow.appendChild(okBtn);
-      selfRow.appendChild(badBtn);
-
-      stage.appendChild(tools);
-      stage.appendChild(status);
-      stage.appendChild(selfRow);
-      if (!hideAuto && refAudioText && m.id === "s2") {
-        scheduleTts(function () { if (!isDone()) speak(refAudioText, 0.95); }, 180);
-      }
     }
 
     var id = m.id;
@@ -801,22 +714,6 @@
       if (w.phonetic) card.appendChild(el("div", { class: "b2-prompt-ph", dir: "ltr" }, w.phonetic + " — " + w.ar));
       stage.appendChild(card);
       renderTypeBox(w.en, w.en, true, 0);
-    } else if (id === "s1") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("انطق هذه الكلمة بوضوح:", "Say this word aloud:")));
-      card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.en));
-      if (w.phonetic) card.appendChild(el("div", { class: "b2-prompt-ph", dir: "ltr" }, w.phonetic));
-      renderSpeak(card, w.en, w.en, false);
-    } else if (id === "s2") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("اسمع الجملة وأعد نطقها بنفس الإيقاع:", "Listen and repeat the sentence:")));
-      card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, w.example || w.en));
-      renderSpeak(card, w.example || w.en, w.example || w.en, false);
-    } else if (id === "s3") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("ترجم بصوتك: انطق الكلمة الإنجليزية لهذا المعنى:", "Say the English word for:")));
-      card.appendChild(el("div", { class: "b2-prompt-big" }, w.ar));
-      renderSpeak(card, w.en, w.en, true);
     } else if (id === "s4") {
       var totalSyl = countSyllables(w);
       card = el("div", { class: "b2-prompt-card" });
@@ -839,107 +736,6 @@
       card.appendChild(el("div", { class: "b2-prompt-sub" }, t("اختر الكلمة المطابقة لهذا الرمز الصوتي:", "Pick the word matching this IPA:")));
       card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.phonetic || ("/" + w.en + "/")));
       renderMcq(card, opts.map(function (x) { return x.en; }), opts.indexOf(w));
-    } else if (id === "s6") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("انطقها أولاً من الكتابة دون سماع، ثم اضغط (اسمع وقارن):", "Speak first without audio, then listen and compare:")));
-      card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.en));
-      renderSpeak(card, w.en, w.en, true);
-    } else if (id === "s7") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("انطق الكلمة الناقصة لإكمال الجملة:", "Speak the missing word:")));
-      card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, maskWord(w.example || w.en, w.en)));
-      if (w.exampleAr) card.appendChild(el("div", { class: "b2-prompt-ph" }, w.exampleAr));
-      renderSpeak(card, w.en, w.en, true);
-    } else if (id === "s8") {
-      var trio = [w].concat(pickDistractors(w, pool, 2));
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("انطق هذه الكلمات الثلاث متتالية بدون توقف:", "Pronounce these 3 words in sequence:")));
-      var chips = el("div", { class: "b2-trio-chips", dir: "ltr" });
-      trio.forEach(function (tw) { chips.appendChild(el("span", { class: "b2-word-chip" }, tw.en)); });
-      card.appendChild(chips);
-      renderSpeak(card, trio.map(function (x) { return x.en; }).join(" "), trio.map(function (x) { return x.en; }).join(", "), true);
-    } else if (id === "s9") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("قراءة متدرجة: انطق ببطء أولاً ثم بالسرعة العادية:", "Speak slowly first, then at normal pace:")));
-      card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.en));
-      row = el("div", { class: "b2-btn-row" });
-      row.appendChild(addAudioBtn(t("مرجع بطيء 0.65", "Slow Ref 0.65x"), w.en, 0.65));
-      row.appendChild(addAudioBtn(t("مرجع عادي 1.0", "Normal Ref 1.0x"), w.en, 1.0));
-      card.appendChild(row);
-      renderSpeak(card, w.en, "", true);
-    } else if (id === "s10") {
-      card = el("div", { class: "b2-prompt-card" });
-      card.appendChild(el("div", { class: "b2-prompt-sub" }, t("سجّل نطقك محلياً ثم قارنه بالنطق المرجعي (لا يُرفع لأي مكان):", "Record locally and compare to reference (stays on device):")));
-      card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.en));
-      stage.appendChild(card);
-
-      var recBar = el("div", { class: "b2-speak-tools" });
-      var recBtn = el("button", { type: "button", class: "b2-primary-btn" });
-      recBtn.appendChild(icon("mic", 18));
-      var recLbl = el("span", null, t("ابدأ التسجيل", "Start Recording"));
-      recBtn.appendChild(recLbl);
-      var playMyBtn = el("button", { type: "button", class: "secondary", disabled: "disabled" }, t("اسمع تسجيلي", "Play Mine"));
-      var refBtn = addAudioBtn(t("اسمع المرجع", "Play Reference"), w.en, 0.95);
-      var recNote = el("div", { class: "b2-mic-status" });
-      var recording = false;
-
-      recBtn.addEventListener("click", function () {
-        if (!navigator.mediaDevices || !window.MediaRecorder) {
-          recNote.textContent = t("التسجيل غير متوفر في هذا المتصفح — اسمع المرجع وقيّم نفسك بالأسفل.", "Recording unavailable — use reference and self-check.");
-          return;
-        }
-        if (recording && activeRecorder) { activeRecorder.stop(); return; }
-        var myGen = cleanupGen;
-        navigator.mediaDevices.getUserMedia({ audio: true })
-          .then(function (stream) {
-            if (myGen !== cleanupGen || isDone() || !stage.isConnected) {
-              try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
-              return;
-            }
-            activeStream = stream;
-            var chunks = [];
-            var mr = new MediaRecorder(stream);
-            activeRecorder = mr;
-            recording = true;
-            recLbl.textContent = t("إيقاف التسجيل", "Stop Recording");
-            recNote.textContent = t("جارٍ التسجيل...", "Recording...");
-            mr.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-            mr.onstop = function () {
-              if (myGen !== cleanupGen || isDone()) {
-                try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
-                return;
-              }
-              recording = false;
-              recLbl.textContent = t("تسجيل جديد", "Record Again");
-              if (activeRecordUrl) { try { URL.revokeObjectURL(activeRecordUrl); } catch (e) {} }
-              activeRecordUrl = URL.createObjectURL(new Blob(chunks, { type: "audio/webm" }));
-              playMyBtn.disabled = false;
-              recNote.textContent = t("تم التسجيل! اضغط (اسمع تسجيلي) ثم (اسمع المرجع).", "Recorded! Play yours, then reference.");
-              if (activeStream) { activeStream.getTracks().forEach(function (tr) { tr.stop(); }); activeStream = null; }
-            };
-            mr.start();
-          })
-          .catch(function () {
-            recNote.textContent = t("رُفض إذن المايكروفون — استخدم المرجع والتقييم الذاتي.", "Microphone denied — use reference and self-check.");
-          });
-      });
-      playMyBtn.addEventListener("click", function () {
-        if (activeRecordUrl) new Audio(activeRecordUrl).play().catch(function () {});
-      });
-      recBar.appendChild(recBtn);
-      recBar.appendChild(playMyBtn);
-      recBar.appendChild(refBtn);
-      stage.appendChild(recBar);
-      stage.appendChild(recNote);
-
-      var sr10 = el("div", { class: "b2-self-row" });
-      var ok10 = el("button", { type: "button", class: "secondary b2-self-ok" }, t("نطقي قريب وممتاز", "Sounds good"));
-      var bad10 = el("button", { type: "button", class: "secondary b2-self-bad" }, t("أحتاج تكراراً", "Needs retry"));
-      ok10.addEventListener("click", function () { finish(true, w.en + " = " + w.ar); });
-      bad10.addEventListener("click", function () { finish(false, w.en + " = " + w.ar); });
-      sr10.appendChild(ok10);
-      sr10.appendChild(bad10);
-      stage.appendChild(sr10);
     } else {
       opts = shuffle([w].concat(dist3));
       renderMcq(el("div", { class: "b2-prompt-big", dir: "ltr" }, w.en), opts.map(function (x) { return x.ar; }), opts.indexOf(w));

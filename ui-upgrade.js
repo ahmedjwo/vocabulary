@@ -404,37 +404,37 @@
 
     // حاوية البطاقات الأصلية المنقولة من الرئيسية (تحفظ نفس الـ IDs لتستمر التحديثات الحية)
     var liveStatsSection = el("section", { class: "b1-section" });
-    liveStatsSection.appendChild(el("h3", { class: "b1-section-title" }, t("ملخص اليوم والهدف", "Daily Summary & Goal")));
+    liveStatsSection.appendChild(el("h3", { id: "b1SecLiveTitle", class: "b1-section-title" }, t("ملخص اليوم والهدف", "Daily Summary & Goal")));
     var statsHost = el("div", { id: "progressLiveStatsHost", class: "b1-live-stats-grid" });
     liveStatsSection.appendChild(statsHost);
 
     // مؤشر الكلمات المدروسة مقابل المتقنة فعلياً
     var masterySection = el("section", { class: "b1-section" });
-    masterySection.appendChild(el("h3", { class: "b1-section-title" }, t("حالة الكلمات والدقة", "Word Mastery & Accuracy")));
+    masterySection.appendChild(el("h3", { id: "b1SecMasteryTitle", class: "b1-section-title" }, t("حالة الكلمات والدقة", "Word Mastery & Accuracy")));
     var masteryGrid = el("div", { id: "progressMasteryCards", class: "b1-kpi-grid" });
     masterySection.appendChild(masteryGrid);
 
     // مخطط آخر 7 أيام (SVG)
     var chartSection = el("section", { class: "b1-section" });
-    chartSection.appendChild(el("h3", { class: "b1-section-title" }, t("نشاط آخر 7 أيام", "Last 7 Days Activity")));
+    chartSection.appendChild(el("h3", { id: "b1SecChartTitle", class: "b1-section-title" }, t("نشاط آخر 7 أيام", "Last 7 Days Activity")));
     var chartHost = el("div", { id: "progressChartHost", class: "b1-chart-host" });
     chartSection.appendChild(chartHost);
 
     // خريطة النشاط 30 يوماً
     var heatSection = el("section", { class: "b1-section" });
-    heatSection.appendChild(el("h3", { class: "b1-section-title" }, t("خريطة النشاط (آخر 30 يوماً)", "30-Day Activity Heatmap")));
+    heatSection.appendChild(el("h3", { id: "b1SecHeatTitle", class: "b1-section-title" }, t("خريطة النشاط (آخر 30 يوماً)", "30-Day Activity Heatmap")));
     var heatHost = el("div", { id: "progressHeatmapHost", class: "b1-heatmap" });
     heatSection.appendChild(heatHost);
 
     // أكثر الكلمات خطأ
     var missedSection = el("section", { class: "b1-section", id: "progressMissedSection" });
-    missedSection.appendChild(el("h3", { class: "b1-section-title" }, t("أكثر الكلمات خطأ", "Most Missed Words")));
+    missedSection.appendChild(el("h3", { id: "b1SecMissedTitle", class: "b1-section-title" }, t("أكثر الكلمات خطأ", "Most Missed Words")));
     var missedHost = el("div", { id: "progressMissedHost", class: "b1-missed-list" });
     missedSection.appendChild(missedHost);
 
     // مكان اختياري قابل للطي لبطاقة أدوات المراجعة المنقولة من الرئيسية حتى لا تتعطل أزرارها
     var toolsDetails = el("details", { class: "b1-tools-details", id: "progressToolsDetails", hidden: "hidden" });
-    toolsDetails.appendChild(el("summary", { class: "b1-tools-summary" }, t("أدوات المراجعة والمجموعات", "Review & Collections Tools")));
+    toolsDetails.appendChild(el("summary", { id: "b1ToolsSummary", class: "b1-tools-summary" }, t("أدوات المراجعة والمجموعات", "Review & Collections Tools")));
     var toolsHost = el("div", { id: "progressToolsHost", class: "b1-tools-host" });
     toolsDetails.appendChild(toolsHost);
 
@@ -461,7 +461,26 @@
     return overlay;
   }
 
+  function refreshProgressModalLabels() {
+    var map = [
+      ["progressModalTitle", "التقدم والإحصائيات", "Progress & Statistics"],
+      ["b1SecLiveTitle", "ملخص اليوم والهدف", "Daily Summary & Goal"],
+      ["b1SecMasteryTitle", "حالة الكلمات والدقة", "Word Mastery & Accuracy"],
+      ["b1SecChartTitle", "نشاط آخر 7 أيام", "Last 7 Days Activity"],
+      ["b1SecHeatTitle", "خريطة النشاط (آخر 30 يوماً)", "30-Day Activity Heatmap"],
+      ["b1SecMissedTitle", "أكثر الكلمات خطأ", "Most Missed Words"],
+      ["b1ToolsSummary", "أدوات المراجعة والمجموعات", "Review & Collections Tools"]
+    ];
+    map.forEach(function (item) {
+      var n = document.getElementById(item[0]);
+      if (n) n.textContent = t(item[1], item[2]);
+    });
+    var closeBtn = document.getElementById("closeProgressModalBtn");
+    if (closeBtn) closeBtn.setAttribute("aria-label", t("إغلاق", "Close"));
+  }
+
   function renderProgressModalContent() {
+    refreshProgressModalLabels();
     var trend = computeTrend();
     var info = inspectExternalState();
 
@@ -588,13 +607,12 @@
 
   function cleanHomeAndRelocate() {
     var home = document.getElementById("homeView");
-    if (!home) return;
+    if (!home || home.dataset.b1Cleaned === "1") return;
+    home.dataset.b1Cleaned = "1";
     buildProgressModal();
     var statsHost = document.getElementById("progressLiveStatsHost");
-    var toolsHost = document.getElementById("progressToolsHost");
-    var toolsDetails = document.getElementById("progressToolsDetails");
 
-    // 1) نقل بطاقات الإحصائيات (.stat-card) فقط، مع إبقاء #continueBlock و#dailyFiveList و#levelsGrid في الرئيسية
+    // نقل بطاقات الإحصائيات (.stat-card) فقط إلى نافذة التقدم، وإبقاء .collections-card و#dailyFiveList و#levelsGrid في الرئيسية
     var heroGrid = home.querySelector(".hero-grid");
     if (heroGrid && statsHost) {
       var children = Array.prototype.slice.call(heroGrid.children);
@@ -609,23 +627,6 @@
       } else if (heroGrid.children.length === 1) {
         heroGrid.classList.add("b1-hero-single");
       }
-    }
-
-    // 2) نقل بطاقة المراجعة والمجموعات (SRS / المتشابهات / كلماتي) بعيداً عن الرئيسية إلى قسم مطوي داخل التقدم
-    if (toolsHost && toolsDetails) {
-      var topCards = Array.prototype.slice.call(home.children);
-      topCards.forEach(function (node) {
-        if (node === heroGrid) return;
-        if (node.querySelector("#continueBlock, #dailyFiveList, #levelsGrid, input[type='search']")) return;
-        var txt = (node.textContent || "");
-        var isReviewHub = (txt.indexOf("SRS") !== -1 || txt.indexOf("المراجعة والمجموعات") !== -1 || txt.indexOf("Review & Collections") !== -1) &&
-          (txt.indexOf("المتشابهات") !== -1 || txt.indexOf("سجل الأخطاء") !== -1 || txt.indexOf("كلماتي") !== -1 ||
-           txt.indexOf("Confusing") !== -1 || txt.indexOf("Mistakes") !== -1 || txt.indexOf("My Words") !== -1);
-        if (isReviewHub) {
-          toolsHost.appendChild(node);
-          toolsDetails.hidden = false;
-        }
-      });
     }
   }
 
@@ -743,6 +744,7 @@
       enforceAutoContrast();
       var advToggle = document.querySelector("#b1AdvancedColorsWrap .b1-adv-toggle");
       if (advToggle) advToggle.textContent = t("تخصيص متقدم للألوان (Hex / RGB)", "Advanced Color Customization (Hex / RGB)");
+      refreshProgressModalLabels();
       updateProgressHeaderTrend();
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "lang", "dir"] });

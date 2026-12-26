@@ -759,6 +759,7 @@ main {
   text-align: start;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   width: 100%;
   min-width: 0;
@@ -772,10 +773,26 @@ main {
   transform: translateY(-1px);
 }
 
+.level-card.is-unavailable {
+  opacity: 0.68;
+}
+
+.level-card.is-unavailable:hover {
+  opacity: 0.82;
+}
+
+.level-card.is-unavailable .level-pill.muted {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
 .level-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   gap: 6px;
 }
 
@@ -788,6 +805,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   gap: 6px;
   font-size: 0.78rem;
   color: var(--muted);
@@ -1365,6 +1383,23 @@ html[data-theme="light"] .mini-player {
   max-width: 720px;
 }
 
+.modal-card > .section-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.modal-card > .section-head .section-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.3;
+}
+
+.modal-card > .section-head > button,
+.modal-card > .section-head > .btn-row {
+  flex-shrink: 0;
+}
+
 /* Custom Select */
 .custom-select {
   position: relative;
@@ -1755,6 +1790,24 @@ html[data-theme="light"] .mini-player {
     max-height: 92vh;
   }
 
+  .tabs-bar {
+    padding: 4px 8px;
+    gap: 4px;
+    scroll-padding-inline: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tabs-bar .lesson-tab {
+    flex: 0 0 auto;
+    padding: 6px 9px;
+    font-size: 0.78rem;
+  }
+
+  .filter-pills {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
   .wotd-word {
     font-size: 1.5rem;
   }
@@ -1844,7 +1897,7 @@ html[data-theme="dark"] .daily-five-chip {
 }
 
 /* إصلاح تباين الأزرار الرئيسية والأزرار النشطة (منع أبيض على أبيض) */
-button:not(.secondary):not(.danger):not(.warning):not(.ghost):not(.icon-only) {
+button:where(:not(.secondary):not(.danger):not(.warning):not(.ghost):not(.icon-only):not(.lesson-tab):not(.dot-btn):not(.p-rate-dot-btn):not(.p-dd-btn):not(.p-dd-item):not(.preset-btn):not(.b2-act-test):not(.filter-pill):not(.p-uf-btn):not(.p-spd-opt):not(.p-more-btn):not(.p-more-item):not(.level-card):not(.lesson-card)) {
   background: var(--primary);
   color: var(--primary-fg);
   border: 1px solid var(--btn-primary-border);

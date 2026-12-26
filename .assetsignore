@@ -1,0 +1,9 @@
+.gitignore
+.assetsignore
+wrangler.jsonc
+README.md
+audio/README.md
+data/blueprint.json
+backup_*
+*.log
+*.bak

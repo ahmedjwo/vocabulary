@@ -3,12 +3,12 @@
   "totalWords": 15000,
   "totalLessons": 750,
   "levels": [
-    { "id": "a1", "label": "A1", "title": "مبتدئ", "lessons": 50, "words": 1000, "file": "data/a1.json", "available": true },
-    { "id": "a2", "label": "A2", "title": "أساسي", "lessons": 75, "words": 1500, "file": "data/a2.json", "available": false },
-    { "id": "b1", "label": "B1", "title": "متوسط", "lessons": 125, "words": 2500, "file": "data/b1.json", "available": false },
-    { "id": "b2", "label": "B2", "title": "فوق المتوسط", "lessons": 150, "words": 3000, "file": "data/b2.json", "available": false },
-    { "id": "c1", "label": "C1", "title": "متقدم", "lessons": 175, "words": 3500, "file": "data/c1.json", "available": false },
-    { "id": "c2", "label": "C2", "title": "إتقان", "lessons": 175, "words": 3500, "file": "data/c2.json", "available": false }
+    { "id": "a1", "label": "A1", "title": "مبتدئ", "titleEn": "Beginner", "lessons": 50, "words": 1000, "file": "data/a1.json", "available": true },
+    { "id": "a2", "label": "A2", "title": "أساسي", "titleEn": "Elementary", "lessons": 75, "words": 1500, "file": "data/a2.json", "available": false },
+    { "id": "b1", "label": "B1", "title": "متوسط", "titleEn": "Intermediate", "lessons": 125, "words": 2500, "file": "data/b1.json", "available": false },
+    { "id": "b2", "label": "B2", "title": "فوق المتوسط", "titleEn": "Upper Intermediate", "lessons": 150, "words": 3000, "file": "data/b2.json", "available": false },
+    { "id": "c1", "label": "C1", "title": "متقدم", "titleEn": "Advanced", "lessons": 175, "words": 3500, "file": "data/c1.json", "available": false },
+    { "id": "c2", "label": "C2", "title": "إتقان", "titleEn": "Mastery", "lessons": 175, "words": 3500, "file": "data/c2.json", "available": false }
   ],
   "packs": []
 }

@@ -22,6 +22,7 @@
   var lessonMoreOpen = false;
   var lastFilterSig = "";
   var nativeColorSynced = false;
+  var homeLayoutLang = "";
 
   function isEn() {
     var l = (document.documentElement.getAttribute("lang") || "").toLowerCase();
@@ -254,21 +255,30 @@
   }
 
   /* ============================================================
-     2) إدارة سرعة النطق («سرعة النطق» فقط)
+     2) إدارة سرعة النطق — مصدر حقيقة واحد (app.js: state.audio.rate)
      ============================================================ */
-  function getSavedSpeed() {
+  function migrateLegacySpeed() {
     try {
       var raw = localStorage.getItem(SPEED_KEY);
-      if (!raw) return null;
+      if (!raw) return;
       var v = Number(raw);
-      if (v >= 0.4 && v <= 1.6) return v;
+      localStorage.removeItem(SPEED_KEY);
+      if (!isNaN(v) && v >= 0.4 && v <= 2 && window.VocabB2 && typeof window.VocabB2.getSpeechRate === "function" && typeof window.VocabB2.setSpeechRate === "function") {
+        if (Math.abs(window.VocabB2.getSpeechRate() - 1.0) < 0.001) {
+          window.VocabB2.setSpeechRate(v);
+        }
+      }
     } catch (e) {}
-    return null;
   }
 
   function getGlobalSpeed() {
-    var s = getSavedSpeed();
-    return s !== null ? s : 1.0;
+    try {
+      if (window.VocabB2 && typeof window.VocabB2.getSpeechRate === "function") {
+        var r = Number(window.VocabB2.getSpeechRate());
+        if (r >= 0.4 && r <= 2) return r;
+      }
+    } catch (e) {}
+    return 1.0;
   }
 
   function formatSpeedLabel(v) {
@@ -277,10 +287,8 @@
     return toEnDigits((Math.round(num * 100) / 100).toString() + "x");
   }
 
-  function setGlobalSpeed(val) {
-    var v = Number(val);
-    if (isNaN(v) || v < 0.4 || v > 1.6) return;
-    try { localStorage.setItem(SPEED_KEY, String(v)); } catch (e) {}
+  function syncSpeedUi() {
+    var v = getGlobalSpeed();
     runDomWrite(function () {
       if (speedPopoverEl) {
         speedPopoverEl.querySelectorAll(".p-spd-opt").forEach(function (b) {
@@ -294,26 +302,16 @@
         });
       }
     });
-    showBackToast(t("سرعة النطق: ", "Speech speed: ") + formatSpeedLabel(v));
   }
 
-  function installSpeechSpeedHook() {
-    if (window.__pSpeedHooked || !("speechSynthesis" in window)) return;
-    if (typeof window.speechSynthesis.speak !== "function") return;
-    window.__pSpeedHooked = true;
-    var origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
-    window.speechSynthesis.speak = function (utter) {
-      try {
-        var saved = getSavedSpeed();
-        if (saved !== null && utter && typeof utter === "object") {
-          var lang = String(utter.lang || "").toLowerCase();
-          if (lang.indexOf("ar") !== 0 && !utter.__pBypassSpeed && Math.abs((Number(utter.rate) || 1) - 1) < 0.001) {
-            utter.rate = saved;
-          }
-        }
-      } catch (e) {}
-      return origSpeak(utter);
-    };
+  function setGlobalSpeed(val) {
+    var v = Number(val);
+    if (isNaN(v) || v < 0.4 || v > 2) return;
+    if (window.VocabB2 && typeof window.VocabB2.setSpeechRate === "function") {
+      window.VocabB2.setSpeechRate(v);
+    }
+    syncSpeedUi();
+    showBackToast(t("سرعة النطق: ", "Speech speed: ") + formatSpeedLabel(v));
   }
 
   function speakTestSample(text, rate) {
@@ -323,7 +321,6 @@
       var u = new SpeechSynthesisUtterance(String(text || "hello").trim());
       u.lang = "en-US";
       u.rate = rate;
-      u.__pBypassSpeed = true;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -1127,7 +1124,14 @@
 
   function arrangeHomeLayout() {
     var home = findHomeRoot();
-    if (!home) return;
+    if (!home || !isVisible(home)) return;
+    var curLang = isEn() ? "en" : "ar";
+    var existingPair = document.getElementById("pHeroPair");
+    var existingQuick = document.getElementById("pHomeQuickTools");
+    if (home.dataset.pHomeArranged === "1" && existingPair && existingPair.isConnected && existingQuick && existingQuick.isConnected && homeLayoutLang === curLang) {
+      mountHomeQuickTools(home, existingPair);
+      return;
+    }
 
     var searchCard = document.querySelector(".p-search-top") || findHeadingCard(home, [/بحث فوري شامل/, /بحث فوري/, /Global Search/i, /Instant Search/i]);
     if (!searchCard) {
@@ -1213,6 +1217,8 @@
       pair.classList.toggle("is-single", !(hasW && hasD));
       topCursor = pair;
     }
+    home.dataset.pHomeArranged = "1";
+    homeLayoutLang = curLang;
 
     mountHomeQuickTools(home, topCursor);
     collapseEmptyContainers(home);
@@ -1420,14 +1426,19 @@
       return;
     }
 
+    var dedupeSel = "#focusModeBtn, #resetLessonBtn, #completeLessonBtn, #wordFilterPills, #peekToggleBtn, #compactToggleBtn, #exportLessonAnkiBtn, #printLessonBtn, #startListenBtn";
     lv.querySelectorAll(".p-moved-hidden").forEach(function (el) {
-      if (el.id !== "b2LessonBar" && !el.matches(".lesson-tabs, .lesson-filters, .filter-bar")) {
+      if (el.id !== "b2LessonBar" && !el.matches(".lesson-tabs, .lesson-filters, .filter-bar") && !el.matches(dedupeSel)) {
         el.classList.remove("p-moved-hidden");
       }
     });
 
     var rawBar = document.getElementById("b2LessonBar");
     if (rawBar && !rawBar.classList.contains("p-moved-hidden")) rawBar.classList.add("p-moved-hidden");
+
+    lv.querySelectorAll(dedupeSel).forEach(function (el) {
+      el.classList.add("p-moved-hidden");
+    });
 
     lv.querySelectorAll(".lesson-tabs, .lesson-filters, .filter-bar").forEach(function (el) {
       if (el.id === "pLessonCleanBar" || el.id === "pUnifiedFilter") return;
@@ -1640,11 +1651,8 @@
   }
 
   function syncFocusMode() {
-    var lv = document.getElementById("lessonView");
     var hasQuizModal = Boolean(document.getElementById("b2QuizModal"));
-    var inCards = Boolean(lv && isVisible(lv) && isCardViewActive(lv));
-    var hasBack = Boolean(lv && (lv.querySelector("#backToLevelBtn") || lv.querySelector("[data-back]") || findLessonButtonByRegex(lv, /الدروس|رجوع|back/i, true)));
-    var shouldFocus = hasQuizModal || (inCards && hasBack);
+    var shouldFocus = hasQuizModal;
     if (document.body.classList.contains("p-focus-mode") !== shouldFocus) {
       document.body.classList.toggle("p-focus-mode", shouldFocus);
     }
@@ -1980,7 +1988,14 @@
   }
 
   function mountWelcomeBanner() {
-    if (document.getElementById("pWelcomeBanner")) return;
+    var existing = document.getElementById("pWelcomeBanner");
+    if (existing) {
+      var eMsg = existing.querySelector("span");
+      if (eMsg) eMsg.textContent = t("مرحباً! ركّز على هدفك اليومي بخطوات قصيرة ومريحة.", "Welcome! Keep your daily streak steady with short sessions.");
+      var eClose = existing.querySelector("button");
+      if (eClose) eClose.textContent = t("إغلاق", "Dismiss");
+      return;
+    }
     try { if (sessionStorage.getItem(BANNER_CLOSED_KEY) === "1") return; } catch (e) {}
     var home = findHomeRoot();
     if (!home) return;
@@ -2008,13 +2023,16 @@
   }
 
   function mountSettingsExtras() {
+    var legacyColorCard = document.getElementById("colorPresetsRow") && document.getElementById("colorPresetsRow").closest(".card");
+    if (legacyColorCard) legacyColorCard.classList.add("p-clean-hidden");
+
     var curLang = isEn() ? "en" : "ar";
     var existingBox = document.getElementById("pSettingsBox");
     if (existingBox) {
       if (existingBox.dataset.lang === curLang) return;
       existingBox.remove();
     }
-    var anchor = document.getElementById("b2SettingsMethodsBtn") || document.getElementById("dailyGoalSelect");
+    var anchor = legacyColorCard || document.getElementById("b2SettingsStudyBox") || document.getElementById("dailyGoalSelect");
     if (!anchor || !anchor.parentElement) return;
 
     var box = document.createElement("div"); box.id = "pSettingsBox"; box.className = "p-settings-box"; box.dataset.lang = curLang;
@@ -2238,6 +2256,7 @@
     restoreStorage: restoreVocabStorage,
     getSpeed: getGlobalSpeed,
     setSpeed: setGlobalSpeed,
+    syncSpeedUi: syncSpeedUi,
     getFilter: getSavedFilter,
     setFilter: setSavedFilter,
     goHome: navigateToHomeReal,
@@ -2277,7 +2296,7 @@
 
   function boot() {
     installFetchMonitor();
-    installSpeechSpeedHook();
+    migrateLegacySpeed();
     installBrandOkSuppressor();
     attachSwipe();
     attachUndoInterceptor();
@@ -2307,7 +2326,6 @@
   }
 
   installFetchMonitor();
-  installSpeechSpeedHook();
   installBrandOkSuppressor();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

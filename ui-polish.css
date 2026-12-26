@@ -606,6 +606,7 @@ main > div {
   border-radius: var(--p-radius-lg);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
@@ -654,10 +655,23 @@ main > div {
   align-items: center;
   justify-content: center;
 }
-.b2-lesson-actions button.b2-act-test {
+.b2-lesson-actions button:first-child {
   background: var(--p-accent-soft);
   color: var(--p-accent-text);
   border: 1px solid var(--p-accent-ring);
+}
+.b2-lesson-actions button:first-child:hover:not(:disabled) {
+  background: rgba(var(--secondary-rgb, 59, 130, 246), 0.24);
+  border-color: var(--p-accent);
+}
+.b2-lesson-actions button.b2-act-test {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.b2-lesson-actions button.b2-act-test:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
 }
 
 /* ============================================================
@@ -2408,6 +2422,17 @@ html:not([data-theme="light"]) #listenView button[aria-pressed="true"]:not(.dang
 .audio-player-bar button.danger:hover {
   background: var(--surface-3) !important;
   border-color: var(--p-accent-ring) !important;
+}
+
+#fcRateRedBtn svg { color: #ef4444; }
+#fcRateYellowBtn svg { color: #f59e0b; }
+#fcRateGreenBtn svg { color: #10b981; }
+
+@media (max-width: 640px) {
+  .p-unified-filter {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 
 /* 3) تنسيق مربعات الاختيار (checkbox) في الوضعين الداكن والفاتح بدل المربع الأبيض الساطع */

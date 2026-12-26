@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "vocabulary-v18-chunk5-20261226";
+const CACHE_NAME = "vocabulary-v19-cleanup1-20261226";
 const CORE_ASSETS = [
   "./ui-polish.css",
   "./ui-polish.js",
@@ -9,17 +9,14 @@ const CORE_ASSETS = [
   "./study-engine.js",
   "./ui-upgrade.js",
   "./",
-  "./index.html",
   "./style.css",
   "./app.js",
-  "./audio.js",
   "./sync.js",
   "./supabase-config.js",
   "./favicon.svg",
   "./manifest.json",
   "./data/index.json",
   "./data/a1.json",
-  "./data/blueprint.json",
   "./audio/manifest.json"
 ];
 
@@ -81,7 +78,7 @@ self.addEventListener("fetch", (event) => {
           caches.match(req).then((cached) => {
             if (cached) return cached;
             if (req.mode === "navigate") {
-              return caches.match("./index.html").then((idx) => idx || new Response("Offline", { status: 503, statusText: "Offline" }));
+              return caches.match("./").then((idx) => idx || new Response("Offline", { status: 503, statusText: "Offline" }));
             }
             return new Response("", { status: 503, statusText: "Offline" });
           })
