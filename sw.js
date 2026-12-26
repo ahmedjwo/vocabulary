@@ -1,9 +1,9 @@
 "use strict";
 
-const CACHE_NAME = "vocabulary-v17-clean-20261222_165038";
+const CACHE_NAME = "vocabulary-v18-chunk5-20261226";
 const CORE_ASSETS = [
-  "ui-polish.css",
-  "ui-polish.js",
+  "./ui-polish.css",
+  "./ui-polish.js",
   "./methods-catalog.js",
   "./study-questions.js",
   "./study-engine.js",
@@ -16,7 +16,11 @@ const CORE_ASSETS = [
   "./sync.js",
   "./supabase-config.js",
   "./favicon.svg",
-  "./manifest.json"
+  "./manifest.json",
+  "./data/index.json",
+  "./data/a1.json",
+  "./data/blueprint.json",
+  "./audio/manifest.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -89,13 +93,15 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
+      return fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => new Response("", { status: 503, statusText: "Offline" }));
     })
   );
 });

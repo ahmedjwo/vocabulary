@@ -7,6 +7,18 @@
   var activeRecorder = null;
   var activeStream = null;
   var activeRecordUrl = null;
+  var pendingTtsTimers = [];
+  var cleanupGen = 0;
+
+  function scheduleTts(fn, ms) {
+    var tid = setTimeout(function () {
+      var idx = pendingTtsTimers.indexOf(tid);
+      if (idx !== -1) pendingTtsTimers.splice(idx, 1);
+      fn();
+    }, ms);
+    pendingTtsTimers.push(tid);
+    return tid;
+  }
 
   function isEn() {
     var lang = (document.documentElement.getAttribute("lang") || "").toLowerCase();
@@ -246,15 +258,22 @@
   }
 
   function cleanup() {
+    cleanupGen += 1;
+    for (var ti = 0; ti < pendingTtsTimers.length; ti++) clearTimeout(pendingTtsTimers[ti]);
+    pendingTtsTimers = [];
     if (activeTimer) { clearInterval(activeTimer); activeTimer = null; }
     if (activeRecognition) {
       try { activeRecognition.abort(); } catch (e) {}
       activeRecognition = null;
     }
-    if (activeRecorder && activeRecorder.state !== "inactive") {
-      try { activeRecorder.stop(); } catch (e) {}
+    if (activeRecorder) {
+      try {
+        activeRecorder.ondataavailable = null;
+        activeRecorder.onstop = null;
+        if (activeRecorder.state !== "inactive") activeRecorder.stop();
+      } catch (e) {}
+      activeRecorder = null;
     }
-    activeRecorder = null;
     if (activeStream) {
       try { activeStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
       activeStream = null;
@@ -298,7 +317,7 @@
         grid.appendChild(b);
       });
       stage.appendChild(grid);
-      if (autoPlayText) setTimeout(function () { if (!isDone()) speak(autoPlayText, 1.0); }, 180);
+      if (autoPlayText) scheduleTts(function () { if (!isDone()) speak(autoPlayText, 1.0); }, 180);
     }
 
     function renderTypeBox(placeholderText, expectedText, liveHighlight, timedSec) {
@@ -372,7 +391,7 @@
       if (hintText) stage.appendChild(el("div", { class: "b2-prompt-sub" }, hintText));
       if (isListening) {
         stage.appendChild(addAudioBtn(t("تشغيل الجملة", "Play Sentence"), sentence, 0.95));
-        setTimeout(function () { if (!isDone()) speak(sentence, 0.95); }, 180);
+        scheduleTts(function () { if (!isDone()) speak(sentence, 0.95); }, 180);
       }
       var ansZone = el("div", { class: "b2-tile-zone is-answer", dir: "ltr" });
       var bankZone = el("div", { class: "b2-tile-zone", dir: "ltr" });
@@ -534,7 +553,7 @@
       stage.appendChild(status);
       stage.appendChild(selfRow);
       if (!hideAuto && refAudioText && m.id === "s2") {
-        setTimeout(function () { if (!isDone()) speak(refAudioText, 0.95); }, 180);
+        scheduleTts(function () { if (!isDone()) speak(refAudioText, 0.95); }, 180);
       }
     }
 
@@ -699,7 +718,7 @@
       card.appendChild(row);
       stage.appendChild(card);
       renderTypeBox(t("اكتب الكلمة بالإنجليزية...", "Type the English word..."), w.en, false, 0);
-      setTimeout(function () { if (!isDone()) speak(w.en, 1.0); }, 180);
+      scheduleTts(function () { if (!isDone()) speak(w.en, 1.0); }, 180);
     } else if (id === "w2") {
       card = el("div", { class: "b2-prompt-card" });
       card.appendChild(el("div", { class: "b2-prompt-sub" }, t("اكتب الكلمة الإنجليزية المطابقة لهذا المعنى:", "Type the English word for:")));
@@ -870,8 +889,13 @@
           return;
         }
         if (recording && activeRecorder) { activeRecorder.stop(); return; }
+        var myGen = cleanupGen;
         navigator.mediaDevices.getUserMedia({ audio: true })
           .then(function (stream) {
+            if (myGen !== cleanupGen || isDone() || !stage.isConnected) {
+              try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+              return;
+            }
             activeStream = stream;
             var chunks = [];
             var mr = new MediaRecorder(stream);
@@ -881,6 +905,10 @@
             recNote.textContent = t("جارٍ التسجيل...", "Recording...");
             mr.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
             mr.onstop = function () {
+              if (myGen !== cleanupGen || isDone()) {
+                try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+                return;
+              }
               recording = false;
               recLbl.textContent = t("تسجيل جديد", "Record Again");
               if (activeRecordUrl) { try { URL.revokeObjectURL(activeRecordUrl); } catch (e) {} }

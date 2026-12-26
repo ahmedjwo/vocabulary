@@ -6,7 +6,7 @@
   "statusNote": "Balanced CEFR distribution aligned with index.json. Full word banks are added incrementally in 20-word lessons; specialized domains are planned as separate packs.",
   "wordSchema": ["en", "ar", "phonetic", "pos", "example", "exampleAr"],
   "levels": [
-    { "id": "a1", "file": "data/a1.json", "targetWords": 1000, "targetLessons": 50, "status": "demo-40-words" },
+    { "id": "a1", "file": "data/a1.json", "targetWords": 1000, "targetLessons": 50, "status": "complete" },
     { "id": "a2", "file": "data/a2.json", "targetWords": 1500, "targetLessons": 75, "status": "pending" },
     { "id": "b1", "file": "data/b1.json", "targetWords": 2500, "targetLessons": 125, "status": "pending" },
     { "id": "b2", "file": "data/b2.json", "targetWords": 3000, "targetLessons": 150, "status": "pending" },

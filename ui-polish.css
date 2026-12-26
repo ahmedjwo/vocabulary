@@ -305,7 +305,7 @@ nav.bottom-nav,
   -webkit-backdrop-filter: none;
   opacity: 1;
   border-top: 1px solid var(--border);
-  z-index: 1200;
+  z-index: 900;
   box-shadow: none;
 }
 nav.bottom-nav button,

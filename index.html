@@ -329,7 +329,7 @@
             </div>
             <div>
               <label class="field-label" for="cwArInput" data-i18n="cwAr">المعنى بالعربية *</label>
-              <input id="cwArInput" type="text" placeholder="مرن / قوي أمام الصعاب" />
+              <input id="cwArInput" type="text" data-i18n-ph="cwArPh" placeholder="مرن / قوي أمام الصعاب" />
             </div>
             <div>
               <label class="field-label" for="cwPosInput" data-i18n="cwPos">نوع الكلمة</label>
@@ -343,7 +343,7 @@
             </div>
             <div>
               <label class="field-label" for="cwTagInput" data-i18n="cwTag">وسم اختياري</label>
-              <input id="cwTagInput" type="text" placeholder="#سفر #عمل" />
+              <input id="cwTagInput" type="text" data-i18n-ph="cwTagPh" placeholder="#سفر #عمل" />
             </div>
             <div>
               <label class="field-label" for="cwPhoneticInput" data-i18n="cwPhonetic">النطق الصوتي</label>
@@ -355,7 +355,7 @@
             </div>
           </div>
           <label class="field-label" for="cwExampleArInput" data-i18n="cwExampleAr">ترجمة المثال (AR)</label>
-          <input id="cwExampleArInput" type="text" placeholder="هي مرنة تحت الضغط." />
+          <input id="cwExampleArInput" type="text" data-i18n-ph="cwExampleArPh" placeholder="هي مرنة تحت الضغط." />
           <div class="btn-row" style="margin-top:12px;">
             <button type="button" class="accent" id="cwAddBtn" data-i18n="cwAdd">إضافة الكلمة</button>
           </div>
@@ -429,7 +429,7 @@
           </div>
           <div class="btn-row" style="margin-bottom:10px;">
             <input id="lessonWordsSearch" type="search" style="flex:1; min-width:170px;" data-i18n-ph="filterWordsPh" placeholder="تصفية كلمات الدرس..." />
-            <select id="lessonTagFilter" style="width:auto; min-width:120px;"><option value="">كل الوسوم</option></select>
+            <select id="lessonTagFilter" style="width:auto; min-width:120px;"><option value="" data-i18n="allTags">كل الوسوم</option></select>
             <button type="button" class="secondary small-btn" id="peekToggleBtn" data-i18n="peekMode">إخفاء المعاني</button>
             <button type="button" class="secondary small-btn" id="compactToggleBtn" data-i18n="compactView">عرض مضغوط</button>
             <button type="button" class="secondary small-btn" id="exportLessonAnkiBtn">Anki CSV</button>
@@ -486,16 +486,16 @@
             </button>
             <button type="button" class="danger small-btn" id="fcRateRedBtn">
               <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
-              <span>صعبة</span>
+              <span data-i18n="rateHard">صعبة</span>
             </button>
             <button type="button" class="warning small-btn" id="fcRateYellowBtn">
               <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
-              <span>متوسطة</span>
+              <span data-i18n="rateMedium">متوسطة</span>
             </button>
             <button type="button" class="secondary small-btn" id="fcFlipBtn" data-i18n="flipBtn">اقلب</button>
             <button type="button" class="accent small-btn" id="fcRateGreenBtn">
               <svg viewBox="0 0 12 12" style="width:9px;height:9px;" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>
-              <span>متقنة</span>
+              <span data-i18n="rateMastered">متقنة</span>
             </button>
             <button type="button" class="secondary icon-only" id="fcNextBtn" aria-label="Next">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -789,7 +789,7 @@
                 <input type="color" class="color-picker-native" id="primaryPicker" aria-label="Primary color picker" />
               </div>
             </div>
-            <label class="field-label" style="margin-top:0;" for="primaryHexInput">Hex (6 خانات)</label>
+            <label class="field-label" style="margin-top:0;" for="primaryHexInput" data-i18n="hex6Label">Hex (6 خانات)</label>
             <input id="primaryHexInput" type="text" maxlength="7" dir="ltr" placeholder="#FFFFFF" />
             <div class="rgb-grid">
               <div><label for="primaryRInput">R (0-255)</label><input id="primaryRInput" type="number" min="0" max="255" dir="ltr" /></div>
@@ -806,7 +806,7 @@
                 <input type="color" class="color-picker-native" id="secondaryPicker" aria-label="Secondary color picker" />
               </div>
             </div>
-            <label class="field-label" style="margin-top:0;" for="secondaryHexInput">Hex (6 خانات)</label>
+            <label class="field-label" style="margin-top:0;" for="secondaryHexInput" data-i18n="hex6Label">Hex (6 خانات)</label>
             <input id="secondaryHexInput" type="text" maxlength="7" dir="ltr" placeholder="#10B981" />
             <div class="rgb-grid">
               <div><label for="secondaryRInput">R (0-255)</label><input id="secondaryRInput" type="number" min="0" max="255" dir="ltr" /></div>
@@ -821,12 +821,12 @@
       <div class="card" style="padding:12px; margin-bottom:10px;">
         <h4 style="margin:0 0 6px;" data-i18n="cardVisTitle">عناصر البطاقة الظاهرة</h4>
         <div class="vis-grid">
-          <label class="switch-row"><span>النطق الصوتي</span><input type="checkbox" id="visPhoneticCheck" checked /></label>
-          <label class="switch-row"><span>المثال (EN)</span><input type="checkbox" id="visExampleCheck" checked /></label>
-          <label class="switch-row"><span>ترجمة المثال</span><input type="checkbox" id="visExampleArCheck" checked /></label>
-          <label class="switch-row"><span>نوع الكلمة</span><input type="checkbox" id="visPosCheck" checked /></label>
-          <label class="switch-row"><span>الجذر / اللاحقة</span><input type="checkbox" id="visRootCheck" checked /></label>
-          <label class="switch-row"><span>الربط الذهني</span><input type="checkbox" id="visMnemonicCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visPhonetic">النطق الصوتي</span><input type="checkbox" id="visPhoneticCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visExample">المثال (EN)</span><input type="checkbox" id="visExampleCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visExampleAr">ترجمة المثال</span><input type="checkbox" id="visExampleArCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visPos">نوع الكلمة</span><input type="checkbox" id="visPosCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visRoot">الجذر / اللاحقة</span><input type="checkbox" id="visRootCheck" checked /></label>
+          <label class="switch-row"><span data-i18n="visMnemonic">الربط الذهني</span><input type="checkbox" id="visMnemonicCheck" checked /></label>
         </div>
       </div>
 
@@ -875,8 +875,8 @@
       <div class="card" style="margin-bottom:10px; padding:12px;">
         <h4 style="margin:0 0 6px;" data-i18n="profileTitle">تخصيص الاسم والرمز (للبطاقة)</h4>
         <div class="btn-row">
-          <input id="profileDisplayName" type="text" style="flex:2; min-width:150px;" placeholder="الاسم المعروض" />
-          <input id="profileAvatarLetter" type="text" maxlength="2" style="width:72px; text-align:center;" placeholder="أ" />
+          <input id="profileDisplayName" type="text" style="flex:2; min-width:150px;" data-i18n-ph="profileNamePh" placeholder="الاسم المعروض" />
+          <input id="profileAvatarLetter" type="text" maxlength="2" style="width:72px; text-align:center;" data-i18n-ph="profileAvatarPh" placeholder="أ" />
           <button type="button" class="secondary small-btn" id="saveProfileBtn" data-i18n="saveBtn">حفظ</button>
         </div>
         <div id="profileMsg" class="status-msg" role="status"></div>
@@ -926,7 +926,7 @@
         <div class="btn-row">
           <button type="button" class="secondary small-btn" id="exportJsonBtn" data-i18n="exportBtn">تصدير JSON</button>
           <button type="button" class="secondary small-btn" id="importJsonBtn" data-i18n="importBtn">استيراد JSON</button>
-          <button type="button" class="secondary small-btn" id="exportAllAnkiBtn">تصدير المحفوظات Anki CSV</button>
+          <button type="button" class="secondary small-btn" id="exportAllAnkiBtn" data-i18n="exportAllAnki">تصدير المحفوظات Anki CSV</button>
           <input id="importJsonInput" type="file" accept=".json,application/json" hidden />
         </div>
         <div id="backupMsg" class="status-msg" role="status"></div>
@@ -943,7 +943,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <input id="cmdInput" type="search" placeholder="اكتب اسم كلمة أو أمر (A1, Dark, Light, SRS, Lite)..." />
+      <input id="cmdInput" type="search" data-i18n-ph="cmdInputPh" placeholder="اكتب اسم كلمة أو أمر (A1, Dark, Light, SRS, Lite)..." />
       <div id="cmdResults" class="cmd-list"></div>
     </div>
   </div>

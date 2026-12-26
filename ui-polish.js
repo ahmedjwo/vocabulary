@@ -649,9 +649,9 @@
       bar = document.createElement("div");
       bar.id = "pOfflineBar";
       bar.setAttribute("role", "status");
-      bar.textContent = t("انقطع الاتصال بالإنترنت — ستظهر البيانات المحفوظة فقط حتى يعود الاتصال.", "You are offline — cached content remains available.");
       document.body.insertBefore(bar, document.body.firstChild);
     }
+    bar.textContent = t("انقطع الاتصال بالإنترنت — ستظهر البيانات المحفوظة فقط حتى يعود الاتصال.", "You are offline — cached content remains available.");
     bar.hidden = navigator.onLine !== false;
   }
 
@@ -906,7 +906,7 @@
   }
 
   function upgradeSelect(sel) {
-    if (!sel || sel.dataset.pUpgraded === "1" || sel.multiple || sel.size > 1) return;
+    if (!sel || !sel.parentElement || sel.dataset.pUpgraded === "1" || sel.multiple || sel.size > 1) return;
     sel.dataset.pUpgraded = "1";
     sel.style.display = "none";
 
@@ -946,6 +946,7 @@
       document.querySelectorAll(".p-dd-wrap").forEach(function (w) { w.classList.remove("is-open"); });
       document.querySelectorAll(".p-dd-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
       if (willOpen) {
+        rebuild();
         wrap.classList.toggle("is-dropup", shouldDropUp(wrap));
         wrap.classList.add("is-open");
         menu.hidden = false;
@@ -955,11 +956,19 @@
 
     sel.parentElement.insertBefore(wrap, sel.nextSibling);
     wrap.appendChild(btn); wrap.appendChild(menu);
+    sel._pRebuild = rebuild;
     rebuild();
+    sel.addEventListener("change", rebuild);
   }
 
   function upgradeAllSelects() {
-    document.querySelectorAll("select").forEach(upgradeSelect);
+    document.querySelectorAll("select").forEach(function (sel) {
+      if (sel.dataset.pUpgraded === "1") {
+        if (typeof sel._pRebuild === "function") sel._pRebuild();
+      } else {
+        upgradeSelect(sel);
+      }
+    });
   }
 
   /* ============================================================
@@ -1037,7 +1046,9 @@
     if (!home) return;
     var hideTargets = [
       "ملخص آخر 7 أيام", "خريطة النشاط (30 يوم)", "دقة الاختبارات وأكثر الكلمات خطأ",
-      "اختبار سريع", "تحدي السرعة (5ث)"
+      "اختبار سريع", "تحدي السرعة (5ث)",
+      "Last 7 Days", "Activity Heatmap (30d)", "Quiz Accuracy & Top Mistakes",
+      "Quick Quiz", "Speed (5s)"
     ];
     Array.prototype.slice.call(home.querySelectorAll("section, .card, .panel, .quick-quiz-bar")).forEach(function (el) {
       if (el.id === "levelsGrid" || el.id === "pHeroPair" || el.id === "pHomeQuickTools" || el.id === "pWelcomeBanner" || el.id === "pGoalBanner") return;
@@ -1054,7 +1065,10 @@
   }
 
   function hideLegacyQuizBar() {
-    var keys = ["اختبار سريع", "عربي - إنجليزي", "استماع فقط", "إكمال الفراغ", "المطابقة (30ث)", "إملاء صوتي", "تحدي السرعة (5ث)"];
+    var keys = [
+      "اختبار سريع", "عربي - إنجليزي", "استماع فقط", "إكمال الفراغ", "المطابقة (30ث)", "إملاء صوتي", "تحدي السرعة (5ث)",
+      "Quick Quiz", "Arabic - English", "Audio Only", "Fill Blank", "Match (30s)", "Dictation", "Speed (5s)"
+    ];
     Array.prototype.slice.call(document.querySelectorAll("div, section, nav, .quick-quiz-bar, .filter-bar")).forEach(function (el) {
       if (el.id === "levelsGrid" || el.id === "homeView" || el.id === "levelView" || el.id === "lessonView" || el.id === "pHeroPair" || el.id === "pHomeQuickTools" || el.id === "audioModal") return;
       if (el.tagName === "MAIN" || el.tagName === "BODY") return;
@@ -1078,9 +1092,7 @@
       var quietBtn = document.createElement("button"); quietBtn.type = "button"; quietBtn.id = "pOpenQuietBtn";
       var textBox = document.createElement("span");
       var ttl = document.createElement("span"); ttl.className = "p-quiet-entry-title";
-      ttl.textContent = t("المراجعة الصامتة قبل النوم", "Quiet Bedtime Review");
       var sub = document.createElement("span"); sub.className = "p-quiet-entry-sub";
-      sub.textContent = t("تعرّف على الكلمات التي أخطأت فيها وراجعها بهدوء", "Review the exact words you missed calmly");
       textBox.appendChild(ttl); textBox.appendChild(sub);
       var badge = document.createElement("span"); badge.id = "pQuietMistakeBadge"; badge.className = "p-quiet-entry-badge p-ltr-num";
       quietBtn.appendChild(textBox); quietBtn.appendChild(badge);
@@ -1093,6 +1105,11 @@
       });
       bar.appendChild(quietBtn);
     }
+
+    var qTtl = bar.querySelector(".p-quiet-entry-title");
+    if (qTtl) qTtl.textContent = t("المراجعة الصامتة قبل النوم", "Quiet Bedtime Review");
+    var qSub = bar.querySelector(".p-quiet-entry-sub");
+    if (qSub) qSub.textContent = t("تعرّف على الكلمات التي أخطأت فيها وراجعها بهدوء", "Review the exact words you missed calmly");
 
     var bdg = bar.querySelector("#pQuietMistakeBadge");
     if (bdg) {
@@ -1461,6 +1478,8 @@
 
     var qBtn = bar.querySelector("#pCleanQuizBtn");
     qBtn.textContent = t("ابدأ أسئلة", "Start Quiz");
+    var moreBtnEl = bar.querySelector("#pCleanMoreBtn");
+    if (moreBtnEl) moreBtnEl.textContent = t("المزيد ▾", "More ▾");
     qBtn.onclick = function () {
       if (window.VocabStudyEngine && typeof window.VocabStudyEngine.openCountLaunchModal === "function") {
         window.VocabStudyEngine.openCountLaunchModal(null, t("تدريب الدرس (اختر العدد)", "Lesson Practice"), false);
@@ -1552,8 +1571,12 @@
     }
     uf.hidden = cardsActive;
     if (uf.parentElement !== lv || uf.previousElementSibling !== bar) lv.insertBefore(uf, bar.nextSibling);
+    var ufLabels = { all: t("الكل", "All"), hard: t("الصعبة", "Hard"), new: t("الجديدة", "New") };
     var curF = getSavedFilter();
-    uf.querySelectorAll(".p-uf-btn").forEach(function (b) { b.classList.toggle("is-active", b.dataset.uf === curF); });
+    uf.querySelectorAll(".p-uf-btn").forEach(function (b) {
+      if (ufLabels[b.dataset.uf]) b.textContent = ufLabels[b.dataset.uf];
+      b.classList.toggle("is-active", b.dataset.uf === curF);
+    });
 
     applyLessonUnifiedFilter();
   }
@@ -1564,7 +1587,8 @@
     var f = getSavedFilter();
     var cards = lv.querySelectorAll(".word-card");
     if (!cards.length) return;
-    var sig = f + "::" + cards.length;
+    var firstId = cards[0].getAttribute("data-word-id") || "";
+    var sig = f + "::" + cards.length + "::" + firstId;
     if (sig === lastFilterSig) return;
     lastFilterSig = sig;
 
@@ -1605,6 +1629,10 @@
         if (uf && uf.parentElement === lv) lv.insertBefore(emptyMsg, uf.nextSibling);
         else lv.appendChild(emptyMsg);
       }
+      var emSp = emptyMsg.querySelector("span");
+      if (emSp) emSp.textContent = t("لا توجد كلمات في هذا القسم حالياً.", "No words in this filter right now.");
+      var emBtn = emptyMsg.querySelector("button");
+      if (emBtn) emBtn.textContent = t("اعرض الكل", "Show All");
       emptyMsg.hidden = false;
     } else if (emptyMsg) {
       emptyMsg.hidden = true;
@@ -1858,11 +1886,13 @@
   function detectCardPosition() {
     var lv = document.getElementById("lessonView");
     if (!lv || !isVisible(lv)) return null;
-    var counter = lv.querySelector("#cardCounter, .card-counter, .flashcard-counter, [id*='counter'], [class*='counter']");
+    var fcTab = document.getElementById("tabFlashcards");
+    if (!fcTab || fcTab.hidden || !isVisible(fcTab)) return null;
+    var counter = fcTab.querySelector("#fcCounter");
     if (!counter) return null;
     var m = toEnDigits(counter.textContent || "").match(/(\d+)\s*\/\s*(\d+)/);
     if (!m) return null;
-    var wordEl = lv.querySelector(".flashcard .word-en, #flashcardEn, .word-en");
+    var wordEl = fcTab.querySelector("#fcWord");
     return { idx: Math.max(0, parseInt(m[1], 10) - 1), word: wordEl ? (wordEl.textContent || "").trim() : "" };
   }
 
@@ -1884,18 +1914,24 @@
 
     var key = currentLessonKey();
     if (key === lastRestoredLessonKey) return;
+
+    var pos = detectCardPosition();
+    if (!pos) return;
     lastRestoredLessonKey = key;
 
     var saved = readLastPosMap()[key];
-    if (!saved || !saved.idx || saved.idx <= 0) return;
-    var pos = detectCardPosition();
-    if (!pos || pos.idx !== 0) return;
+    if (!saved || !saved.idx || saved.idx <= 0 || pos.idx !== 0) return;
 
-    var nextBtn = lv.querySelector("#nextCardBtn, button[aria-label='التالي'], button[aria-label='Next']");
-    if (!nextBtn) return;
-
-    var steps = Math.min(saved.idx, 120);
-    for (var i = 0; i < steps; i++) nextBtn.click();
+    var restored = false;
+    if (window.VocabB2 && typeof window.VocabB2.setFlashcardIndex === "function") {
+      restored = Boolean(window.VocabB2.setFlashcardIndex(saved.idx));
+    }
+    var steps = Math.min(saved.idx, 10);
+    if (!restored) {
+      var nextBtn = lv.querySelector("#fcNextBtn");
+      if (!nextBtn || !isVisible(nextBtn)) return;
+      for (var i = 0; i < steps; i++) nextBtn.click();
+    }
 
     var oldBadge = document.getElementById("pResumeBadge");
     if (oldBadge) oldBadge.remove();
@@ -1906,8 +1942,12 @@
     var rst = document.createElement("button");
     rst.type = "button"; rst.className = "p-undo-btn"; rst.textContent = t("من البداية", "Start over");
     rst.addEventListener("click", function () {
-      var prevBtn = lv.querySelector("#prevCardBtn, button[aria-label='السابق'], button[aria-label='Previous']");
-      if (prevBtn) for (var j = 0; j < steps; j++) prevBtn.click();
+      if (window.VocabB2 && typeof window.VocabB2.setFlashcardIndex === "function") {
+        window.VocabB2.setFlashcardIndex(0);
+      } else {
+        var prevBtn = lv.querySelector("#fcPrevBtn");
+        if (prevBtn && isVisible(prevBtn)) for (var j = 0; j < steps; j++) prevBtn.click();
+      }
       saveLastPos(key, 0, "");
       badge.remove();
     });
@@ -1968,11 +2008,16 @@
   }
 
   function mountSettingsExtras() {
-    if (document.getElementById("pSettingsBox")) return;
+    var curLang = isEn() ? "en" : "ar";
+    var existingBox = document.getElementById("pSettingsBox");
+    if (existingBox) {
+      if (existingBox.dataset.lang === curLang) return;
+      existingBox.remove();
+    }
     var anchor = document.getElementById("b2SettingsMethodsBtn") || document.getElementById("dailyGoalSelect");
     if (!anchor || !anchor.parentElement) return;
 
-    var box = document.createElement("div"); box.id = "pSettingsBox"; box.className = "p-settings-box";
+    var box = document.createElement("div"); box.id = "pSettingsBox"; box.className = "p-settings-box"; box.dataset.lang = curLang;
 
     /* منتقي الألوان الثلاثي (الأساسي / الثاني الظلال والبطاقات / الثالث لون التمييز) */
     var colorLbl = document.createElement("div");
@@ -2033,15 +2078,31 @@
     resetBtn.addEventListener("click", function () {
       if (!confirm(t("هل تريد تصفير أرقام التقدم والإحصائيات التجريبية والبدء من الصفر؟ (تبقى إعداداتك كما هي)", "Reset progress stats and start fresh?"))) return;
       var backup = snapshotVocabStorage(), undone = false;
+      var clearKeys = {
+        vocab_word_stats_v1: true,
+        vocab_activity_log_v1: true,
+        vocab_quiz_count_v1: true
+      };
+      clearKeys[LAST_POS_KEY] = true;
+      var keepKeys = {
+        vocab_app_state_v2: true,
+        vocab_app_session_v2: true,
+        vocab_audio_settings_v2: true
+      };
       try {
         Object.keys(backup).forEach(function (k) {
-          if (k.indexOf("vocab_") === 0 && k !== SWIPE_KEY && k !== SPEED_KEY && k !== FILTER_KEY && k !== COLORS_KEY && k !== "vocab_study_methods_v1" && k !== "vocab_smart_repeat_v1") {
+          if (keepKeys[k]) return;
+          if (clearKeys[k] || k.indexOf("vocab_placement_done_") === 0) {
             localStorage.removeItem(k);
           }
         });
       } catch (e) {}
-      showUndoToast(t("تم تصفير الإحصائيات التجريبية", "Test stats cleared"), function () { undone = true; restoreVocabStorage(backup); }, 4500);
-      safeSetTimeout(function () { if (!undone) location.reload(); }, 4800);
+      var reloadTimer = safeSetTimeout(function () { if (!undone) location.reload(); }, 4800);
+      showUndoToast(t("تم تصفير الإحصائيات التجريبية", "Test stats cleared"), function () {
+        undone = true;
+        if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; }
+        restoreVocabStorage(backup);
+      }, 4500);
     });
     row2.appendChild(resetBtn);
 
@@ -2239,7 +2300,7 @@
     });
     mo.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme", "class", "hidden", "style"],
+      attributeFilter: ["data-theme", "class", "hidden", "style", "lang"],
       childList: true,
       subtree: true
     });

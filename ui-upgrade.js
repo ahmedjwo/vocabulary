@@ -618,8 +618,9 @@
         if (node === heroGrid) return;
         if (node.querySelector("#continueBlock, #dailyFiveList, #levelsGrid, input[type='search']")) return;
         var txt = (node.textContent || "");
-        var isReviewHub = (txt.indexOf("SRS") !== -1 || txt.indexOf("المراجعة والمجموعات") !== -1) &&
-          (txt.indexOf("المتشابهات") !== -1 || txt.indexOf("سجل الأخطاء") !== -1 || txt.indexOf("كلماتي") !== -1);
+        var isReviewHub = (txt.indexOf("SRS") !== -1 || txt.indexOf("المراجعة والمجموعات") !== -1 || txt.indexOf("Review & Collections") !== -1) &&
+          (txt.indexOf("المتشابهات") !== -1 || txt.indexOf("سجل الأخطاء") !== -1 || txt.indexOf("كلماتي") !== -1 ||
+           txt.indexOf("Confusing") !== -1 || txt.indexOf("Mistakes") !== -1 || txt.indexOf("My Words") !== -1);
         if (isReviewHub) {
           toolsHost.appendChild(node);
           toolsDetails.hidden = false;
@@ -740,6 +741,9 @@
     // مراقبة تغيّر الثيم أو الألوان لإعادة ضبط التباين تلقائياً
     var mo = new MutationObserver(function () {
       enforceAutoContrast();
+      var advToggle = document.querySelector("#b1AdvancedColorsWrap .b1-adv-toggle");
+      if (advToggle) advToggle.textContent = t("تخصيص متقدم للألوان (Hex / RGB)", "Advanced Color Customization (Hex / RGB)");
+      updateProgressHeaderTrend();
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "lang", "dir"] });
   }

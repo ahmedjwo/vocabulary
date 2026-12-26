@@ -217,7 +217,25 @@
       exportBtn: "تصدير JSON",
       importBtn: "استيراد JSON",
       cmdTitle: "لوحة الأوامر والبحث السريع (Ctrl+K)",
-      activityLogTitle: "سجل النشاط المحلي"
+      activityLogTitle: "سجل النشاط المحلي",
+      allTags: "كل الوسوم",
+      rateHard: "صعبة",
+      rateMedium: "متوسطة",
+      rateMastered: "متقنة",
+      hex6Label: "Hex (6 خانات)",
+      visPhonetic: "النطق الصوتي",
+      visExample: "المثال (EN)",
+      visExampleAr: "ترجمة المثال",
+      visPos: "نوع الكلمة",
+      visRoot: "الجذر / اللاحقة",
+      visMnemonic: "الربط الذهني",
+      exportAllAnki: "تصدير المحفوظات Anki CSV",
+      cwArPh: "مرن / قوي أمام الصعاب",
+      cwTagPh: "#سفر #عمل",
+      cwExampleArPh: "هي مرنة تحت الضغط.",
+      profileNamePh: "الاسم المعروض",
+      profileAvatarPh: "أ",
+      cmdInputPh: "اكتب اسم كلمة أو أمر (A1, Dark, Light, SRS, Lite)..."
     },
     en: {
       authWelcome: "Sign In",
@@ -355,7 +373,25 @@
       exportBtn: "Export JSON",
       importBtn: "Import JSON",
       cmdTitle: "Command Palette (Ctrl+K)",
-      activityLogTitle: "Local Activity Log"
+      activityLogTitle: "Local Activity Log",
+      allTags: "All Tags",
+      rateHard: "Hard",
+      rateMedium: "Medium",
+      rateMastered: "Mastered",
+      hex6Label: "Hex (6 digits)",
+      visPhonetic: "Phonetic",
+      visExample: "Example (EN)",
+      visExampleAr: "Example Translation",
+      visPos: "Part of Speech",
+      visRoot: "Root / Affix",
+      visMnemonic: "Mnemonic",
+      exportAllAnki: "Export Bookmarks Anki CSV",
+      cwArPh: "e.g. resilient / strong",
+      cwTagPh: "#travel #work",
+      cwExampleArPh: "Arabic translation of example",
+      profileNamePh: "Display name",
+      profileAvatarPh: "A",
+      cmdInputPh: "Type a word or command (A1, Dark, Light, SRS, Lite)..."
     }
   };
 
@@ -673,10 +709,37 @@
       fcBookmarkBtn: isAr ? "حفظ" : "Bookmark"
     };
 
+    const ariaById = new Set([
+      "openProgressBtn",
+      "openAudioBtn",
+      "openSettingsBtn",
+      "themeToggleBtn",
+      "wotdSpeakBtn",
+      "wotdTurtleBtn",
+      "wotdBookmarkBtn",
+      "wotdRefreshBtn",
+      "timerToggleBtn",
+      "fcSpeakBtn",
+      "fcTurtleBtn",
+      "fcBookmarkBtn"
+    ]);
+
     Object.entries(titleById).forEach(([id, val]) => {
       const el = document.getElementById(id);
-      if (el) el.setAttribute("title", val);
+      if (el) {
+        el.setAttribute("title", val);
+        if (ariaById.has(id)) el.setAttribute("aria-label", val);
+      }
     });
+
+    const pillLabels = { red: t("rateHard"), yellow: t("rateMedium"), green: t("rateMastered") };
+    Object.entries(pillLabels).forEach(([f, label]) => {
+      const pill = document.querySelector(`#wordFilterPills .filter-pill[data-filter="${f}"]`);
+      if (pill) pill.setAttribute("aria-label", label);
+    });
+
+    const allTagOpt = document.querySelector('#lessonTagFilter option[value=""]');
+    if (allTagOpt) allTagOpt.textContent = t("allTags");
 
     const optsBySelectId = {
       cwPosInput: {
@@ -1014,7 +1077,8 @@
             title: String(lv.title || lv.label || ""),
             lessons: Number(lv.lessons) || 0,
             words: Number(lv.words) || 0,
-            file: String(lv.file || "")
+            file: String(lv.file || ""),
+            available: lv.available !== false
           })),
           packs: Array.isArray(data.packs) ? data.packs : []
         };
@@ -1035,9 +1099,12 @@
         throw new Error("Invalid catalog format");
       }
 
-      // Eagerly load first level (A1) so Word of the Day, Daily 5, Audio & Quick Games work immediately
+      // Eagerly load first available level (A1) so Word of the Day, Daily 5, Audio & Quick Games work immediately
       if (catalog.levels.length > 0 && Object.keys(loadedLevels).length === 0) {
-        const targetId = (state.lastLesson && state.lastLesson.levelId) || catalog.levels[0].id;
+        const firstAvail = catalog.levels.find((l) => l.available !== false) || catalog.levels[0];
+        const savedId = state.lastLesson && String(state.lastLesson.levelId || "").toLowerCase();
+        const savedMeta = savedId ? catalog.levels.find((l) => l.id === savedId) : null;
+        const targetId = (savedMeta && savedMeta.available !== false) ? savedMeta.id : firstAvail.id;
         await ensureLevelLoaded(targetId);
       }
       renderAll();
@@ -1051,7 +1118,7 @@
     const id = String(levelId || "").toLowerCase();
     if (loadedLevels[id]) return loadedLevels[id];
     const meta = catalog.levels.find((l) => l.id === id) || catalog.packs.find((p) => String(p.id).toLowerCase() === id);
-    if (!meta || !meta.file) return null;
+    if (!meta || meta.available === false || !meta.file) return null;
     try {
       const res = await fetch(meta.file, { cache: "no-cache" });
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -1834,17 +1901,25 @@
 
     const card = el("div", {
       class: "word-card",
+      "data-word-id": w.id,
       onClick: (e) => {
         if (e.target.closest("button")) return;
         if (o.peekable) card.classList.toggle("revealed");
       }
     });
 
+    const isAr = state.lang === "ar";
+    const bmLabel = isAr ? "حفظ" : "Bookmark";
+    const speakLabel = isAr ? "نطق" : "Speak";
+    const slowLabel = isAr ? "نطق بطيء 0.6x" : "Slow 0.6x";
+    const delLabel = isAr ? "حذف" : "Delete";
+    const rateLabel = { red: t("rateHard"), yellow: t("rateMedium"), green: t("rateMastered") };
+
     const bmBtn = el("button", {
       type: "button",
       class: "secondary icon-only" + (bm ? " is-active-mark" : ""),
-      title: "Bookmark",
-      "aria-label": "Bookmark",
+      title: bmLabel,
+      "aria-label": bmLabel,
       onClick: () => {
         toggleBookmark(w.id);
         bmBtn.replaceChildren(iconStar(Boolean(state.bookmarks[w.id])));
@@ -1861,15 +1936,15 @@
         el("button", {
           type: "button",
           class: "secondary icon-only",
-          title: "Speak",
-          "aria-label": "Speak",
+          title: speakLabel,
+          "aria-label": speakLabel,
           onClick: () => speakText(w.en)
         }, iconSpeaker(false)),
         el("button", {
           type: "button",
           class: "secondary icon-only",
-          title: "Slow 0.6x",
-          "aria-label": "Slow 0.6x",
+          title: slowLabel,
+          "aria-label": slowLabel,
           onClick: () => speakText(w.en, { rate: 0.6 })
         }, iconSlow()),
         bmBtn
@@ -1890,11 +1965,12 @@
 
     const actions = el("div", { class: "word-actions" });
     ["red", "yellow", "green"].forEach((col) => {
+      const lbl = rateLabel[col] || col;
       const btn = el("button", {
         type: "button",
         class: "dot-btn dot-" + col + (rating === col ? " is-selected" : ""),
-        title: col,
-        "aria-label": col,
+        title: lbl,
+        "aria-label": lbl,
         onClick: () => {
           rateWord(w.id, col);
           actions.querySelectorAll(".dot-btn").forEach((b) => b.classList.remove("is-selected"));
@@ -1918,8 +1994,8 @@
       actions.appendChild(el("button", {
         type: "button",
         class: "danger icon-only",
-        title: "Delete",
-        "aria-label": "Delete",
+        title: delLabel,
+        "aria-label": delLabel,
         onClick: o.onDelete
       }, iconTrash()));
     }
@@ -2351,7 +2427,14 @@
       }
     },
     speak: (txt, opts) => speakText(txt, opts),
-    recordOutcome: (wordObj, isCorrect, skill) => recordQuizOutcome(wordObj, isCorrect, skill)
+    recordOutcome: (wordObj, isCorrect, skill) => recordQuizOutcome(wordObj, isCorrect, skill),
+    setFlashcardIndex: (idx) => {
+      if (!fcDeck.length) return false;
+      fcIndex = Math.max(0, Math.min(fcDeck.length - 1, Number(idx) || 0));
+      fcFlipped = false;
+      renderFlashcard();
+      return true;
+    }
   };
 
   function startGame(arenaId, words, mode, count) {
@@ -2430,7 +2513,7 @@
           el("button", { type: "button", class: "secondary small-btn", text: "0.6x", onClick: () => speakText(target.en, { rate: 0.6 }) }),
           el("span", { class: "muted small", text: target.ar })
         ]));
-        const input = el("input", { type: "text", dir: "ltr", placeholder: "Type here..." });
+        const input = el("input", { type: "text", dir: "ltr", placeholder: state.lang === "ar" ? "اكتب الكلمة هنا..." : "Type here..." });
         const msg = el("div", { class: "status-msg" });
         const checkBtn = el("button", {
           type: "button",
@@ -2467,8 +2550,9 @@
       } else if (mode === "reverse") {
         card.appendChild(el("h3", { style: "color:var(--secondary); margin:6px 0;", text: target.ar }));
       } else if (mode === "fill" && target.example) {
-        const rx = new RegExp(target.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig");
-        const masked = rx.test(target.example) ? target.example.replace(rx, "______") : (target.example + " (______ )");
+        const rx = new RegExp("\\b" + target.en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "ig");
+        const replaced = target.example.replace(rx, "______");
+        const masked = replaced !== target.example ? replaced : (target.example + " (______ )");
         card.appendChild(el("div", { dir: "ltr", style: "font-size:1.12rem; font-weight:700; margin:6px 0;", text: masked }));
         if (target.ar) card.appendChild(el("div", { class: "muted small", text: target.ar }));
       } else {

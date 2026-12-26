@@ -45,6 +45,7 @@
   var activeMeterTimer = null;
   var activeAutoStop = null;
   var activeSrDelay = null;
+  var pendingTtsTimer = null;
   var activeRecordedUrl = null;
   var activeRecordedBlob = null;
   var activeRecordedPcm = null;
@@ -756,6 +757,7 @@
   }
 
   function stopAll() {
+    if (pendingTtsTimer) { clearTimeout(pendingTtsTimer); pendingTtsTimer = null; }
     cleanupSpeaking(false);
     Q.cleanup();
     smartStop = true; smartRunId += 1;
@@ -974,8 +976,13 @@
 
   function describeWordContext(w) {
     if (!w) return "";
-    var explicit = w.usageAr || w.contextAr || w.noteAr || w.descAr || w.meaningNote || w.tipAr;
-    if (explicit) return String(explicit).trim();
+    if (isEn()) {
+      var explicitEn = w.usageEn || w.contextEn || w.noteEn || w.descEn || w.tipEn;
+      if (explicitEn) return String(explicitEn).trim();
+    } else {
+      var explicit = w.usageAr || w.contextAr || w.noteAr || w.descAr || w.meaningNote || w.tipAr;
+      if (explicit) return String(explicit).trim();
+    }
     var tagsRaw = "";
     if (Array.isArray(w.tags)) tagsRaw += " " + w.tags.join(" ");
     else if (w.tags) tagsRaw += " " + String(w.tags);
@@ -986,21 +993,23 @@
     if (lt) tagsRaw += " " + (lt.textContent || "");
     var hay = (tagsRaw + " " + (w.en || "") + " " + (w.ar || "")).toLowerCase();
     var topics = [
-      [/friend|relation|family|social|neighbor|love|people|صديق|صداق|علاق|أسر|عائل|جار|تعارف/, "تُستخدم لوصف الصداقة والعلاقات والتواصل بين الناس."],
-      [/greet|hello|hi|bye|please|thank|sorry|تحي|ترحيب|وداع|اعتذار|شكر/, "عبارة أساسية في التواصل اليومي المهذب والتحيات والاعتذار."],
-      [/food|drink|meal|kitchen|eat|water|coffee|restaurant|طعام|أكل|شراب|ماء|مطبخ|وجب/, "تُستخدم في سياق الطعام والشراب والمواقف اليومية حول الأكل."],
-      [/travel|airport|ticket|trip|hotel|train|car|journey|سفر|مطار|تذكر|رحل|فندق|تنقل/, "تُستخدم في مواقف السفر والتنقل والتخطيط للرحلات."],
-      [/work|job|career|business|office|meeting|contract|عمل|وظيف|مهن|شرك|اجتماع|مكتب/, "مرتبطة بالعمل والمجال المهني والتواصل في بيئة الوظيفة."],
-      [/study|school|university|learn|book|read|exam|teacher|دراس|مدرس|جامع|تعليم|كتاب|اختبار/, "تُستخدم في سياق الدراسة والتعليم واكتساب المعرفة."],
-      [/health|body|medical|doctor|sleep|pain|hospital|صح|جسم|طب|دكتور|نوم|مستشف/, "مرتبطة بالصحة والجسم والعادات اليومية."],
-      [/feel|happy|sad|angry|emotion|mood|fear|excited|مشاعر|شعور|سعيد|حزين|غاضب|عاطف/, "تُستخدم لوصف المشاعر والحالات النفسية والتفاعل مع المواقف."],
-      [/home|house|room|door|bed|table|منزل|بيت|غرف|باب|أثاث/, "تُستخدم لوصف المنزل وتفاصيل المعيشة اليومية داخله."],
-      [/time|day|morning|night|week|month|year|hour|early|late|وقت|يوم|صباح|مساء|أسبوع|ساع|زمن/, "تُستخدم للتعبير عن الوقت والفترات الزمنية والمواعيد."],
-      [/weather|rain|sun|wind|cold|warm|nature|طقس|جو|مطر|شمس|طبيع/, "مرتبطة بالطقس والأجواء والطبيعة."],
-      [/shop|buy|price|money|pay|cost|afford|store|تسوق|شراء|سعر|مال|دفع|تكلف/, "تُستخدم في سياق التسوق والمال والإنفاق."]
+      [/friend|relation|family|social|neighbor|love|people|صديق|صداق|علاق|أسر|عائل|جار|تعارف/, "تُستخدم لوصف الصداقة والعلاقات والتواصل بين الناس.", "Used to describe friendship, relationships, and connecting with people."],
+      [/greet|hello|hi|bye|please|thank|sorry|تحي|ترحيب|وداع|اعتذار|شكر/, "عبارة أساسية في التواصل اليومي المهذب والتحيات والاعتذار.", "A core polite expression for greetings, thanks, or apologies."],
+      [/food|drink|meal|kitchen|eat|water|coffee|restaurant|طعام|أكل|شراب|ماء|مطبخ|وجب/, "تُستخدم في سياق الطعام والشراب والمواقف اليومية حول الأكل.", "Used when talking about food, drinks, and everyday meals."],
+      [/travel|airport|ticket|trip|hotel|train|car|journey|سفر|مطار|تذكر|رحل|فندق|تنقل/, "تُستخدم في مواقف السفر والتنقل والتخطيط للرحلات.", "Used in travel, commuting, and trip-planning situations."],
+      [/work|job|career|business|office|meeting|contract|عمل|وظيف|مهن|شرك|اجتماع|مكتب/, "مرتبطة بالعمل والمجال المهني والتواصل في بيئة الوظيفة.", "Related to work, careers, and workplace communication."],
+      [/study|school|university|learn|book|read|exam|teacher|دراس|مدرس|جامع|تعليم|كتاب|اختبار/, "تُستخدم في سياق الدراسة والتعليم واكتساب المعرفة.", "Used in study, education, and learning contexts."],
+      [/health|body|medical|doctor|sleep|pain|hospital|صح|جسم|طب|دكتور|نوم|مستشف/, "مرتبطة بالصحة والجسم والعادات اليومية.", "Related to health, the body, and daily habits."],
+      [/feel|happy|sad|angry|emotion|mood|fear|excited|مشاعر|شعور|سعيد|حزين|غاضب|عاطف/, "تُستخدم لوصف المشاعر والحالات النفسية والتفاعل مع المواقف.", "Used to describe feelings, moods, and emotional reactions."],
+      [/home|house|room|door|bed|table|منزل|بيت|غرف|باب|أثاث/, "تُستخدم لوصف المنزل وتفاصيل المعيشة اليومية داخله.", "Used to describe the home and everyday living inside it."],
+      [/time|day|morning|night|week|month|year|hour|early|late|وقت|يوم|صباح|مساء|أسبوع|ساع|زمن/, "تُستخدم للتعبير عن الوقت والفترات الزمنية والمواعيد.", "Used to talk about time, periods, and schedules."],
+      [/weather|rain|sun|wind|cold|warm|nature|طقس|جو|مطر|شمس|طبيع/, "مرتبطة بالطقس والأجواء والطبيعة.", "Related to weather, atmosphere, and nature."],
+      [/shop|buy|price|money|pay|cost|afford|store|تسوق|شراء|سعر|مال|دفع|تكلف/, "تُستخدم في سياق التسوق والمال والإنفاق.", "Used in shopping, money, and spending contexts."]
     ];
-    for (var i = 0; i < topics.length; i++) if (topics[i][0].test(hay)) return topics[i][1];
-    return "المعنى الأساسي للكلمة هو «" + (w.ar || "") + "» — اربطها بالجملة والقاعدة أدناه لتثبيتها.";
+    for (var i = 0; i < topics.length; i++) if (topics[i][0].test(hay)) return isEn() ? topics[i][2] : topics[i][1];
+    return isEn()
+      ? ('Core meaning: "' + (w.ar || w.en || "") + '" — link it with the example and rule below to remember it.')
+      : ("المعنى الأساسي للكلمة هو «" + (w.ar || "") + "» — اربطها بالجملة والقاعدة أدناه لتثبيتها.");
   }
 
   function buildWordContextBox(w, initiallyHidden) {
@@ -1155,28 +1164,79 @@
   function renderSpeakingQuestion(ctx) {
     cleanupSpeaking(false);
     var stage = ctx.stage, w = ctx.word, m = ctx.method;
-    var isArPrompt = (m.id === "s4" || m.id === "s6" || m.id === "s7");
-    var promptMain = isArPrompt ? (w.ar || w.en) : (w.en || "");
+    var isArPrompt = (m.id === "s3");
+    var isCloze = (m.id === "s7");
+    var isBlind = (m.id === "s6");
+    var isShadow = (m.id === "s2");
+    var isTrio = (m.id === "s8");
+    var isGraded = (m.id === "s9");
+    var hideAnswerInitially = (isArPrompt || isCloze);
+
+    function maskTargetWord(sent, word) {
+      var s = String(sent || "");
+      var en = String(word || "").trim();
+      if (!en) return s;
+      var esc = en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      var re = new RegExp("\\b" + esc + "\\b", "i");
+      if (re.test(s)) return s.replace(re, "______");
+      return s.replace(new RegExp(esc, "i"), "______");
+    }
+
+    var trioWords = [w];
+    if (isTrio && Array.isArray(ctx.pool)) {
+      var usedIds = {};
+      usedIds[Q.ensureId(w)] = true;
+      var poolCopy = ctx.pool.filter(function (x) {
+        var xid = x && Q.ensureId(x);
+        return x && x.en && xid && !usedIds[xid];
+      });
+      while (trioWords.length < 3 && poolCopy.length > 0) {
+        var pickIdx = Math.floor(Math.random() * poolCopy.length);
+        var picked = poolCopy.splice(pickIdx, 1)[0];
+        var pid = Q.ensureId(picked);
+        if (!usedIds[pid]) {
+          usedIds[pid] = true;
+          trioWords.push(picked);
+        }
+      }
+    }
+
+    var refText = isTrio
+      ? trioWords.map(function (x) { return x.en; }).join(", ")
+      : (isShadow ? (w.example || w.en || "") : (w.en || ""));
+    var srTarget = isTrio
+      ? trioWords.map(function (x) { return x.en; }).join(" ")
+      : (isShadow ? (w.example || w.en || "") : (w.en || ""));
+
+    var promptMain = isArPrompt
+      ? (w.ar || w.en)
+      : (isCloze
+        ? (w.example ? maskTargetWord(w.example, w.en) : (w.ar || ""))
+        : (isTrio ? trioWords.map(function (x) { return x.en; }).join(" • ") : (w.en || "")));
     var promptSub = isArPrompt
       ? t("قل الكلمة الإنجليزية المقابلة بصوت واضح", "Say the matching English word aloud")
-      : (isEn() ? (m.howEn || "Pronounce this word clearly") : ("انطق الكلمة بوضوح — " + (m.nameAr || "")));
+      : (isCloze
+        ? t("انطق الكلمة الناقصة لإكمال الجملة", "Speak the missing word")
+        : (isEn() ? (m.howEn || "Pronounce this word clearly") : ("انطق الكلمة بوضوح — " + (m.nameAr || ""))));
 
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     var card = el("div", { class: "b2-prompt-card" });
     card.appendChild(el("div", { class: "b2-prompt-sub" }, promptSub));
-    card.appendChild(el("div", { class: "b2-prompt-big", dir: isArPrompt ? "rtl" : "ltr" }, promptMain));
-    if (!isArPrompt && w.phonetic) card.appendChild(el("div", { class: "b2-prompt-ph", dir: "ltr" }, w.phonetic));
-    if (m.id === "s2" && w.example) card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, w.example));
+    card.appendChild(el("div", { class: "b2-prompt-big", dir: (isArPrompt || (isCloze && !w.example)) ? "rtl" : "ltr" }, promptMain));
+    if (!isArPrompt && !isCloze && !isBlind && !isTrio && w.phonetic) card.appendChild(el("div", { class: "b2-prompt-ph", dir: "ltr" }, w.phonetic));
+    if (isCloze && w.exampleAr) card.appendChild(el("div", { class: "b2-prompt-ph" }, w.exampleAr));
+    if (isShadow && w.example) card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, w.example));
     card.appendChild(buildMasteryLine(w));
 
     var refRow = el("div", { class: "b2-speak-tools" });
     var listenBtn = el("button", { type: "button", class: "secondary b2-mini-btn" });
     listenBtn.appendChild(icon("headphones", 15));
-    listenBtn.appendChild(el("span", null, t("اسمع المرجع", "Reference")));
-    listenBtn.addEventListener("click", function () { ctx.speak(w.en, getGlobalSpeed()); });
-    var slowBtn = el("button", { type: "button", class: "secondary b2-mini-btn p-ltr-num" }, t("بطيء 0.5x", "Slow 0.5x"));
-    slowBtn.addEventListener("click", function () { ctx.speak(w.en, 0.5); });
+    listenBtn.appendChild(el("span", null, isBlind ? t("اسمع وقارن", "Listen & Compare") : t("اسمع المرجع", "Reference")));
+    listenBtn.addEventListener("click", function () { ctx.speak(refText, getGlobalSpeed()); });
+    var slowRate = isGraded ? 0.65 : 0.5;
+    var slowBtn = el("button", { type: "button", class: "secondary b2-mini-btn p-ltr-num" }, isGraded ? t("بطيء 0.65x", "Slow 0.65x") : t("بطيء 0.5x", "Slow 0.5x"));
+    slowBtn.addEventListener("click", function () { ctx.speak(refText, slowRate); });
     refRow.appendChild(listenBtn); refRow.appendChild(slowBtn);
     card.appendChild(refRow);
 
@@ -1228,8 +1288,9 @@
     badBtn.addEventListener("click", function () { if (!ctx.isDone()) ctx.finish(false, w.en + " = " + w.ar); });
     selfRow.appendChild(okBtn); selfRow.appendChild(badBtn);
 
+    var speakCtxBox = buildWordContextBox(w, hideAnswerInitially);
     var skipEval = el("button", { type: "button", class: "secondary b2-mini-btn" }, t("إظهار الكلمة وتقييم ذاتي", "Show answer & self-check"));
-    skipEval.addEventListener("click", function () { revealBox.hidden = false; selfRow.hidden = false; });
+    skipEval.addEventListener("click", function () { revealBox.hidden = false; selfRow.hidden = false; speakCtxBox.hidden = false; });
 
     var modeActive = "none";
     var pcmChunks = [], pcmRate = 44100, mrChunks = [], mrMime = "";
@@ -1242,7 +1303,7 @@
     function showDiff(heardText) {
       while (diffHolder.firstChild) diffHolder.removeChild(diffHolder.firstChild);
       if (!heardText) { diffHolder.hidden = true; return; }
-      diffHolder.appendChild(buildPronDiff(w.en, heardText));
+      diffHolder.appendChild(buildPronDiff(srTarget, heardText));
       diffHolder.hidden = false;
     }
 
@@ -1260,7 +1321,7 @@
       if (ctx.isDone()) return;
       if (noteText) statusEl.textContent = noteText;
       if (rawText) { rawErrEl.hidden = false; rawErrEl.textContent = rawText; }
-      revealBox.hidden = false; selfRow.hidden = false;
+      revealBox.hidden = false; selfRow.hidden = false; speakCtxBox.hidden = false;
     }
 
     function resetPlayUi() {
@@ -1451,6 +1512,7 @@
     compareListenBtn.addEventListener("click", function () {
       revealBox.hidden = false;
       selfRow.hidden = false;
+      speakCtxBox.hidden = false;
       stopPlaybackOnly();
       ensurePlayCtx();
       var mySeq = ++compareSeqId;
@@ -1458,7 +1520,7 @@
       compareListenBtn.classList.add("is-playing-step");
       compareListenBtn.textContent = t("1) النطق المرجعي...", "1) Reference...");
 
-      ctx.speak(w.en, getGlobalSpeed()).then(function () {
+      ctx.speak(refText, getGlobalSpeed()).then(function () {
         if (mySeq !== compareSeqId || ctx.isDone()) return;
         if (!hasRecordingReady()) {
           compareListenBtn.classList.remove("is-playing-step");
@@ -1487,7 +1549,12 @@
       stopMeterLoop(); stopAudioCaptureNodes();
       modeActive = "none"; updateUiState();
 
+      var finalized = false;
+      var onstopFallback = null;
       function finalizeFromData() {
+        if (finalized) return;
+        finalized = true;
+        if (onstopFallback) { clearTimeout(onstopFallback); onstopFallback = null; }
         stopMicStreamOnly();
         var mergedPcm = concatFloat32(savedChunks);
         var wav = encodeWavBlob(savedChunks, savedRate);
@@ -1515,6 +1582,7 @@
       if (hadMr && activeRecorder) {
         var mrRef = activeRecorder; activeRecorder = null;
         mrRef.onstop = function () { finalizeFromData(); };
+        onstopFallback = setTimeout(function () { finalizeFromData(); }, 900);
         try { if (typeof mrRef.requestData === "function") mrRef.requestData(); } catch (e) {}
         try { mrRef.stop(); } catch (e) { finalizeFromData(); }
       } else {
@@ -1534,7 +1602,7 @@
 
       navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
         .then(function (stream) {
-          if (ctx.isDone()) { stream.getTracks().forEach(function (tr) { tr.stop(); }); return; }
+          if (ctx.isDone() || !stage.isConnected) { stream.getTracks().forEach(function (tr) { tr.stop(); }); return; }
           activeMicStream = stream; pcmChunks = []; mrChunks = []; peakSeen = 0; recStartMs = Date.now();
           modeActive = "rec"; updateUiState();
           statusEl.textContent = t("جاري التسجيل... انطق الكلمة وراقب حركة المؤشر، ثم اضغط إيقاف.", "Recording... speak now.");
@@ -1596,10 +1664,10 @@
     function finishSrCheck() {
       if (activeAutoStop) { clearTimeout(activeAutoStop); activeAutoStop = null; }
       stopSpeechRecOnly(); modeActive = "none"; updateUiState();
-      var target = normSpeech(w.en), heard = normSpeech(srBest);
+      var target = normSpeech(srTarget), heard = normSpeech(srBest);
       if (heard) showDiff(srBest);
       if (heard && target && (heard === target || heard.indexOf(target) !== -1)) {
-        revealBox.hidden = false; statusEl.textContent = t("ممتاز! تم التعرّف على نطقك: ", "Matched: ") + srBest;
+        revealBox.hidden = false; speakCtxBox.hidden = false; statusEl.textContent = t("ممتاز! تم التعرّف على نطقك: ", "Matched: ") + srBest;
         ctx.finish(true, w.en + " — " + w.ar); return;
       }
       if (srErr) showSelfCheck(explainMicHint(srErr));
@@ -1618,19 +1686,20 @@
       activeSrDelay = setTimeout(function () {
         if (ctx.isDone() || modeActive !== "sr") return;
         try {
-          var rec = new SR(); activeRec = rec; rec.lang = "en-US"; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 5;
+          var st = (window.VocabB2 && window.VocabB2.getState) ? window.VocabB2.getState() : null;
+          var rec = new SR(); activeRec = rec; rec.lang = (st && st.audio && st.audio.accent === "UK") ? "en-GB" : "en-US"; rec.continuous = false; rec.interimResults = true; rec.maxAlternatives = 5;
           rec.onresult = function (ev) {
             var full = "";
             for (var i = 0; i < ev.results.length; i++) {
               for (var j = 0; j < ev.results[i].length; j++) {
                 var cand = ev.results[i][j].transcript || "";
-                if (normSpeech(cand).indexOf(normSpeech(w.en)) !== -1) { full = cand; break; }
+                if (normSpeech(cand).indexOf(normSpeech(srTarget)) !== -1) { full = cand; break; }
                 if (!full) full = cand;
               }
             }
             if (full) {
               srBest = full.trim(); transcriptEl.hidden = false; transcriptEl.textContent = t("ما التقطه المتصفح: ", "Heard: ") + srBest; showDiff(srBest);
-              if (normSpeech(srBest).indexOf(normSpeech(w.en)) !== -1) finishSrCheck();
+              if (normSpeech(srBest).indexOf(normSpeech(srTarget)) !== -1) finishSrCheck();
             }
           };
           rec.onerror = function (ev) { srErr = (ev && ev.error) || "unknown"; };
@@ -1647,7 +1716,7 @@
     var policyStatus = checkServerMicPolicy();
     if (policyStatus !== "OK") showSelfCheck(explainMicHint(policyStatus));
 
-    stage.appendChild(card); stage.appendChild(buildWordContextBox(w, false));
+    stage.appendChild(card); stage.appendChild(speakCtxBox);
     stage.appendChild(micBtn); stage.appendChild(meterWrap); stage.appendChild(statusEl);
     stage.appendChild(recPlayer); stage.appendChild(helperRow); stage.appendChild(rawErrEl);
     stage.appendChild(transcriptEl); stage.appendChild(diffHolder); stage.appendChild(revealBox);
@@ -2153,7 +2222,8 @@
     var stage = el("div", { class: "b2-q-stage" });
     var feedback = el("div", { class: "b2-feedback", hidden: "hidden" });
     var masterySlot = el("div", { hidden: "hidden", style: "width:100%" });
-    var wordCtx = (m.skill !== "speaking") ? buildWordContextBox(w, true) : null;
+    var isMicSpeaking = (m.skill === "speaking" && m.id !== "s4" && m.id !== "s5");
+    var wordCtx = !isMicSpeaking ? buildWordContextBox(w, true) : null;
     var nextBtn = el("button", { type: "button", class: "b2-primary-btn b2-next-btn", hidden: "hidden" }, t("السؤال التالي", "Next Question"));
     nextBtn.addEventListener("click", function () { session.idx += 1; renderQuestion(modal); });
 
@@ -2176,7 +2246,7 @@
         nextBtn.hidden = false;
       }
     };
-    if (m.skill === "speaking") renderSpeakingQuestion(ctx); else Q.render(ctx);
+    if (isMicSpeaking) renderSpeakingQuestion(ctx); else Q.render(ctx);
     modal.body.appendChild(top); modal.body.appendChild(explain); modal.body.appendChild(bar); modal.body.appendChild(stage);
     modal.body.appendChild(feedback); modal.body.appendChild(masterySlot); if (wordCtx) modal.body.appendChild(wordCtx); modal.body.appendChild(nextBtn);
   }
@@ -2213,7 +2283,13 @@
         if (/auth|user|account|session/i.test(k)) {
           var val = localStorage.getItem(k);
           if (val && val.length < 300) {
-            try { var parsed = JSON.parse(val); if (parsed && (parsed.email || parsed.username || parsed.uid || parsed.id)) return String(parsed.email || parsed.username || parsed.uid || parsed.id).toLowerCase().replace(/[^a-z0-9@._-]/g, ""); } catch (e2) {}
+            try {
+              var parsed = JSON.parse(val);
+              if (parsed && parsed.mode !== "guest") {
+                var rawUser = parsed.email || parsed.username || parsed.user || parsed.uid || parsed.id;
+                if (rawUser) return String(rawUser).toLowerCase().replace(/[^a-z0-9@._-]/g, "");
+              }
+            } catch (e2) {}
           }
         }
       }
@@ -2273,7 +2349,12 @@
         if (qKind === "listen") {
           card.appendChild(el("div", { class: "b2-prompt-sub" }, t("استمع للكلمة واختر معناها العربي:", "Listen and choose:")));
           var playB = el("button", { type: "button", class: "b2-primary-btn b2-audio-btn" }); playB.appendChild(icon("headphones", 16)); playB.appendChild(el("span", null, t("تشغيل الكلمة", "Play Audio")));
-          playB.addEventListener("click", function () { speakNow(item.en, getGlobalSpeed()); }); card.appendChild(playB); setTimeout(function () { speakNow(item.en, getGlobalSpeed()); }, 180);
+          playB.addEventListener("click", function () { speakNow(item.en, getGlobalSpeed()); }); card.appendChild(playB);
+          if (pendingTtsTimer) clearTimeout(pendingTtsTimer);
+          pendingTtsTimer = setTimeout(function () {
+            pendingTtsTimer = null;
+            if (modal.body.isConnected) speakNow(item.en, getGlobalSpeed());
+          }, 180);
         } else if (qKind === "ctx") { card.appendChild(el("div", { class: "b2-prompt-sub" }, t("اختر الكلمة المناسبة:", "Complete:"))); card.appendChild(el("div", { class: "b2-prompt-sent", dir: "ltr" }, item.ctx)); }
         else if (qKind === "ar2en") { card.appendChild(el("div", { class: "b2-prompt-sub" }, t("اختر المقابل الإنجليزي:", "English word:"))); card.appendChild(el("div", { class: "b2-prompt-big" }, item.ar)); }
         else { card.appendChild(el("div", { class: "b2-prompt-sub" }, t("ما معنى هذه الكلمة؟", "Meaning:"))); card.appendChild(el("div", { class: "b2-prompt-big", dir: "ltr" }, item.en)); }
@@ -2433,14 +2514,21 @@
   }
 
   (function pTapToSpeakInit() {
+    var allowedSel = ".b2-prompt-big, .b2-prompt-sent, .b2-pick-en, .word-en, .word-example, .wotd-word, .listen-word, .fc-big, .p-stat-word-en";
+    var blockedSel = "button, input, textarea, select, a, audio, header, nav, label, h1, h2, h3, h4, h5, h6, .app-header, .bottom-nav, .tabs-bar, .filter-pills, .level-pill, .tag-chip, .word-pos, .b2-skill-badge, .b2-ctx-pos-chip, .p-quiet-entry-badge, .p-unified-filter, .p-lesson-clean-bar, .p-settings-box, .b2-head, .b2-presets, .b2-skill-grid, .p-dd-wrap, .b2-mic-btn, .b2-opt-btn, .b2-word-ctx-ex, .p-quiet-en, .b2-smart-en, .p-speed-popover, .p-more-menu, .p-quiet-mistake-row, .p-rec-player";
     document.addEventListener("click", function (ev) {
       var tEl = ev.target; if (!tEl || !tEl.closest) return;
-      if (tEl.closest("button, input, textarea, select, a, audio, .p-dd-wrap, .b2-mic-btn, .b2-opt-btn, .b2-word-ctx-ex, .p-quiet-en, .b2-smart-en, .p-speed-popover, .p-more-menu, .p-quiet-mistake-row, .p-rec-player")) return;
-      var spoken = "", raw = (tEl.textContent || "").trim();
-      if (tEl.classList && (tEl.classList.contains("b2-prompt-big") || tEl.classList.contains("b2-pick-en") || tEl.classList.contains("word-en") || tEl.classList.contains("p-stat-word-en"))) { if (/^[A-Za-z][A-Za-z'\- ]{0,45}$/.test(raw)) spoken = raw; }
-      else if (/^[A-Za-z][A-Za-z'\- ]{0,45}$/.test(raw)) spoken = raw;
+      if (tEl.closest(blockedSel)) return;
+      var wordNode = tEl.closest(allowedSel);
+      if (!wordNode) return;
+      var isSpeaking = false;
+      try { isSpeaking = Boolean("speechSynthesis" in window && window.speechSynthesis.speaking); } catch (e) {}
+      if (isSpeaking || activePlaySource || (activePlaybackAudio && !activePlaybackAudio.paused)) return;
+      var raw = (wordNode.textContent || "").trim();
+      var spoken = "";
+      if (/^[A-Za-z][A-Za-z'\- ]{0,45}$/.test(raw)) spoken = raw;
       else spoken = extractEnglishWordAtPoint(ev);
-      if (spoken) { tEl.classList.add("p-speaking-flash"); setTimeout(function () { tEl.classList.remove("p-speaking-flash"); }, 650); speakNow(spoken, getGlobalSpeed()); }
+      if (spoken) { wordNode.classList.add("p-speaking-flash"); setTimeout(function () { wordNode.classList.remove("p-speaking-flash"); }, 650); speakNow(spoken, getGlobalSpeed()); }
     });
   })();
 
